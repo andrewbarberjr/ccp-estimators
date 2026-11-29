@@ -276,7 +276,7 @@ let RULES = migRules(Object.assign({},DEFAULT_RULES,store.get('ccp-canopy-rules'
 let PRICES = Object.assign({},DEFAULT_PRICES,store.get('ccp-canopy-prices')||{});
 let STAMPS = store.get('ccp-canopy-stamps')||{};
 let META = Object.assign({quoteNo:'',quoteDate:''},store.get('ccp-canopy-meta')||{});
-const EASTERN_KEYS = Object.keys(DEFAULT_PRICES).filter(k=>/^(g_|a_|pan$)/.test(k)).concat(['saddle','cant_ft']);
+const EASTERN_KEYS = Object.keys(DEFAULT_PRICES).filter(k=>/^(g_|a_|pan$)/.test(k)).concat(['cant_ft']); // saddle brackets no longer used (Nov 29 2026)
 const EASTERN_SET = new Set(EASTERN_KEYS);
 let PB = null, pbTimer = null, pbWriting = Promise.resolve(), pbShared = false;
 const today = ()=>new Date().toISOString().slice(0,10);
@@ -371,7 +371,6 @@ function calcItem(it){
     add('Hanger arms','3/8" steel threaded rod',r2(arms*(armLen+6)/12),'ft',P.rod38_ft);
     add('Hanger arms','Clevis',arms*2,'ea',P.clevis);
     add('Hanger arms','Hanger tab',arms,'ea',P.tab);
-    addE('Hanger arms','Saddle bracket SB-CLIP',arms,'ea',P.saddle);
     add('Hanger arms',`Wall plate ${it.plateSize}" ${it.plateShape.toLowerCase()}`,arms,'ea',P['plate_'+it.plateSize]);
   }
   if(it.mount==='cant'&&arms){
