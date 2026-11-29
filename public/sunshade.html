@@ -229,7 +229,10 @@ function savePricebook(){
 }
 function setSync(t){const el=document.getElementById('syncNote');if(el)el.innerHTML=t}
 function syncText(){return pbShared?'<b>Shared price list.</b> Changes save as you type, for everyone who uses this estimator.':'Saved in this browser only. Use Copy to move a price list to another computer.'}
+/* an untouched example job from the old version: start blank instead */
+const isExample=j=>j&&!j.name&&!j.no&&Array.isArray(j.items)&&j.items.length&&j.items.every(it=>it.colorName==='TBD from Standard'&&!it.colorNo&&!it.facing&&!it.locDesc&&!it.notes);
 let JOB=store.get('ccp-sunshade-job');
+if(isExample(JOB))JOB=null;
 if(!JOB||!JOB.items||!JOB.items.length||JOB.items[0].width===undefined)JOB=newJob();
 JOB.items=JOB.items.map(it=>{const n=newItem(it);if(+n.supSp===60)n.supSp=96;return n});
 let cur=0,tab='proposal';

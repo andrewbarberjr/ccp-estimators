@@ -288,7 +288,10 @@ function savePricebook(){
 }
 function setSync(t){const el=document.getElementById('syncNote');if(el)el.innerHTML=t}
 function syncText(){return pbShared?'<b>Shared price list.</b> Changes save for everyone who uses this estimator.':'Saved in this browser only. Use Copy to move a price list to another computer.'}
+/* an untouched example job from the old version: start blank instead */
+const isExample=j=>j&&!j.name&&!j.no&&Array.isArray(j.items)&&j.items.length&&j.items.every(it=>it.colorName==='TBD from Standard'&&!it.colorNo&&!it.facing&&!it.locDesc&&!it.notes);
 let JOB = store.get('ccp-canopy-job') || newJob();
+if(isExample(JOB)){JOB=newJob();store.set('ccp-canopy-job',JOB);}
 let cur = 0, tab = 'proposal';
 const save = ()=>{store.set('ccp-canopy-job',JOB)};
 
