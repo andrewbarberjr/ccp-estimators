@@ -1,0 +1,10 @@
+{
+  "name": "ccp-estimators",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Coastal Canvas Products estimators: metal canopies and sunshades",
+  "dependencies": {
+    "@netlify/blobs": "8.1.0"
+  }
+}

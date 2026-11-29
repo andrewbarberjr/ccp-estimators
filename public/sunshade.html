@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CCP Sunshade Estimator</title>
+<script>window.CCP_APP="sunshade";</script><script src="shim.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: shop-floor estimating sheet, matched to the CCP Canopy Estimator. Navy header band, form left, sticky cost sheet right, outputs below. */
+:root{
+  --bg:#f3f5f7; --panel:#ffffff; --ink:#14222e; --muted:#5b6b78; --line:#d7dee4;
+  --navy:#1b3a52; --navy-ink:#ffffff; --accent:#d9692b; --accent-soft:#fbe9de;
+  --ok:#2f7d4f; --warn:#a86a00; --warn-soft:#fff3d6; --bad:#b33a2e; --bad-soft:#fbe4e1;
+  --field:#f8fafb;
+  --f-display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1820; --panel:#16222c; --ink:#e6edf2; --muted:#93a4b2; --line:#2a3a47;
+  --accent:#ef8a4f; --accent-soft:#3a2518; --ok:#6cc08f; --warn:#e3b04b; --warn-soft:#3a2f14; --bad:#ef7d70; --bad-soft:#3b1d1a;
+  --field:#1b2935; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1820; --panel:#16222c; --ink:#e6edf2; --muted:#93a4b2; --line:#2a3a47;
+  --accent:#ef8a4f; --accent-soft:#3a2518; --ok:#6cc08f; --warn:#e3b04b; --warn-soft:#3a2f14; --bad:#ef7d70; --bad-soft:#3b1d1a;
+  --field:#1b2935; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45}
+.wrap{padding-left:16px;padding-right:16px;max-width:1320px;margin:0 auto}
+header.top{background:var(--navy);color:var(--navy-ink)}
+header.top .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding-block:14px}
+.brand{font-family:var(--f-display);font-weight:700;font-size:26px;letter-spacing:.02em;text-transform:uppercase;line-height:1}
+.brandrow{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{background:#fff;border-radius:6px;padding:6px 10px;display:flex;line-height:0}
+.logo img{height:40px;width:auto;max-width:100%}
+@media (max-width:560px){.logo img{height:30px}}
+.brand small{display:block;font-family:var(--f-body);font-weight:500;font-size:12px;letter-spacing:.12em;opacity:.75;margin-top:4px}
+.jobname{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.jobname input{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:6px;padding:7px 10px;font:inherit;min-width:0;width:240px}
+.jobname input::placeholder{color:rgba(255,255,255,.6)}
+.banner{background:var(--warn-soft);color:var(--ink);border-bottom:1px solid var(--line)}
+.banner .wrap{padding-block:8px;font-size:13.5px}
+.banner b{color:var(--warn)}
+main .wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;padding-block:20px;align-items:start}
+@media (max-width:980px){main .wrap{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.panel>.hd{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.panel>.bd{padding:16px}
+h2{font-family:var(--f-display);font-weight:600;font-size:20px;letter-spacing:.02em;text-transform:uppercase;margin:0}
+h3{font-family:var(--f-display);font-weight:600;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.items{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:7px 12px;font:inherit;font-size:13.5px;font-weight:500;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{color:var(--bad)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+fieldset{border:0;margin:0 0 18px;padding:0}
+fieldset:last-child{margin-bottom:0}
+legend{padding:0;margin-bottom:10px;font-family:var(--f-display);font-weight:600;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;gap:8px;align-items:center}
+legend .tag{font-family:var(--f-body);font-size:11px;letter-spacing:.06em;background:var(--accent-soft);color:var(--accent);padding:2px 7px;border-radius:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.grid .wide{grid-column:1/-1}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;color:var(--muted);min-width:0}
+label.f .hint{font-weight:400;font-size:11.5px}
+input,select,textarea{font:inherit;font-size:14.5px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%;min-width:0}
+textarea{resize:vertical;min-height:58px}
+input[type=number]{font-family:var(--f-mono);font-size:14px}
+.check{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink);font-weight:500}
+.check input{width:auto}
+.auto{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.side{position:sticky;top:12px;display:flex;flex-direction:column;gap:16px}
+@media (max-width:980px){.side{position:static}}
+.price{padding:18px 16px;border-bottom:1px solid var(--line)}
+.price .lbl{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.price .big{font-family:var(--f-display);font-weight:700;font-size:44px;line-height:1.05;font-variant-numeric:tabular-nums}
+.price .sub{font-family:var(--f-mono);font-size:12.5px;color:var(--muted)}
+.mk{padding:12px 16px;border-bottom:1px solid var(--line)}
+.mk-row{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--muted)}
+.mk-row b{font-family:var(--f-mono);font-size:18px;color:var(--ink)}
+input[type=range]{padding:0;background:none;border:0;accent-color:var(--accent);margin-top:6px}
+table.sheet{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+table.sheet td{padding:5px 16px}
+table.sheet td:last-child{text-align:right;font-family:var(--f-mono);font-size:13px}
+table.sheet tr.sec td{padding-top:12px;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+table.sheet tr.tot td{border-top:1px solid var(--line);font-weight:600}
+table.sheet tr.grand td{border-top:2px solid var(--ink);font-weight:700;padding-block:9px}
+.warns{display:flex;flex-direction:column;gap:6px;padding:12px 16px}
+.w{font-size:13px;padding:7px 10px;border-radius:6px;border-left:3px solid}
+.w.bad{background:var(--bad-soft);border-color:var(--bad)}
+.w.warn{background:var(--warn-soft);border-color:var(--warn)}
+.w.ok{background:transparent;border-color:var(--ok);color:var(--muted)}
+main .wrap.outwrap{display:block;padding-block:0 20px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tab{border:0;background:none;font:inherit;font-family:var(--f-display);font-size:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:6px 10px;border-bottom:3px solid transparent;cursor:pointer}
+.tab[aria-selected="true"]{color:var(--ink);border-color:var(--accent)}
+pre.txt{white-space:pre-wrap;font-family:var(--f-mono);font-size:13px;line-height:1.55;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:14px;margin:0;max-height:560px;overflow:auto}
+.scroll{overflow-x:auto}
+table.bom{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums;min-width:640px}
+table.bom th{text-align:left;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+table.bom td{padding:7px 10px;border-bottom:1px solid var(--line)}
+table.bom td.n{text-align:right;font-family:var(--f-mono);font-size:13px}
+table.bom tr.grp td{background:var(--field);font-weight:600}
+table.bom input{padding:5px 7px;max-width:110px}
+.pricegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:8px;align-items:center;font-size:13.5px;padding:3px 0}
+.prow input{padding:5px 7px}
+.prow.ph span::after{content:"not priced";margin-left:6px;font-size:10.5px;letter-spacing:.05em;background:var(--warn-soft);color:var(--warn);padding:1px 5px;border-radius:3px}
+.eastern{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:22px;background:var(--field)}
+.eastern .head{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:12px}
+.eastern .head .meta{display:flex;flex-wrap:wrap;gap:10px}
+.eastern .head .meta label{width:150px}
+.sync{font-size:12.5px;color:var(--muted)}
+.sync b{color:var(--ok)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.note{font-size:12.5px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+
+<header class="top"><div class="wrap">
+  <div class="brandrow"><span class="logo"><img src="logo.png" alt="Coastal Canvas Products" width="316" height="52"></span><div class="brand">Sunshade Estimator<small>Aluminum sunshades</small></div></div>
+  <div class="jobname">
+    <input id="jobName" placeholder="Job name" aria-label="Job name">
+    <input id="jobNo" placeholder="Job #" aria-label="Job number" style="width:110px">
+    <button class="btn" id="newJob" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.4)">New job</button>
+  </div>
+</div></header>
+<div class="banner" id="phBanner" hidden><div class="wrap" id="phText"></div></div>
+
+<main><div class="wrap">
+  <section class="panel" aria-label="Sunshade details">
+    <div class="hd">
+      <div class="items" id="itemChips"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn" id="addItem">+ Add sunshade</button>
+        <button class="btn" id="dupItem">Duplicate</button>
+        <button class="btn danger" id="delItem">Remove</button>
+      </div>
+    </div>
+    <div class="bd" id="form"></div>
+  </section>
+
+  <aside class="side">
+    <section class="panel" aria-label="Price">
+      <div class="price"><div class="lbl">Selling price</div><div class="big" id="sell">$0</div><div class="sub" id="sellSub"></div></div>
+      <div class="mk">
+        <div class="mk-row"><span>Margin</span><b id="mkVal">50%</b></div>
+        <input type="range" id="margin" min="0" max="75" step="1" value="50" aria-label="Margin">
+      </div>
+      <table class="sheet" id="sheet"></table>
+      <div class="warns" id="warns"></div>
+    </section>
+    <section class="panel">
+      <div class="hd"><h2>Job</h2></div>
+      <div class="bd"><div class="grid" id="jobForm"></div></div>
+    </section>
+  </aside>
+
+</div><div class="wrap outwrap">
+  <section class="panel outs">
+    <div class="hd">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-t="proposal" aria-selected="true">Proposal</button>
+        <button class="tab" role="tab" data-t="work">Work order</button>
+        <button class="tab" role="tab" data-t="bom">Cut list &amp; BOM</button>
+        <button class="tab" role="tab" data-t="hours">Hours</button>
+        <button class="tab" role="tab" data-t="prices">Prices &amp; rules</button>
+      </div>
+    </div>
+    <div class="bd" id="out"></div>
+  </section>
+</div></main>
+
+<script>
+/* ---------- defaults ---------- */
+const DEF = {
+  rate:40, margin:33, ohMat:0.85, ohLab:0.85, taxPct:7, freight:40, mileage:2.0, sectionMax:20, cantMax:48, projMax:120,
+  blades:[
+    {id:"b21",name:"2-1/8\" Air Foil",pn:"56-63-200",depth:2.125,stock:16,price:1.44,cut:2,weld:2,screw:2},
+    {id:"b4",name:"4\" Air Foil",pn:"56-63-400",depth:4,stock:24,price:4.264,cut:2,weld:2,screw:2},
+    {id:"b6",name:"6\" Air Foil",pn:"56-63-600",depth:6,stock:24,price:7.70,cut:2,weld:4,screw:4},
+    {id:"b8",name:"8\" Air Foil (screw bosses)",pn:"56-63-825",depth:8,stock:24,price:13.00,cut:2,weld:4,screw:4},
+    {id:"bn",name:"6\" x 3\" Half Round Bull Nose",pn:"56-63-205",depth:6,stock:24,price:10.41,cut:2,weld:4,screw:4},
+    {id:"sb",name:"5\" Shadow Box",pn:"56-63-905",depth:5,stock:24,price:5.30,cut:2,weld:4,screw:4},
+    {id:"r3",name:"3\" Radius Tube (B&B slat)",pn:"40-63-722",depth:3,stock:24,price:3.401,cut:2,weld:2,screw:2},
+    {id:"r4",name:"4\" Radius Tube (B&B slat)",pn:"40-63-724",depth:4,stock:24,price:4.28,cut:2,weld:3,screw:3},
+    {id:"r5",name:"5\" Radius Tube (B&B slat)",pn:"40-63-723",depth:5,stock:24,price:5.365,cut:2,weld:4,screw:4}],
+  bars:[{w:4,pn:"10-61-355",price:5.46},{w:5,pn:"10-61-360",price:6.825},{w:6,pn:"10-61-365",price:8.19},{w:7,pn:"10-61-366",price:9.365},{w:8,pn:"10-61-370",price:10.70}],
+  barStock:12, outExtra:0,
+  channel:[{id:"c8",name:"2 x 8 channel fascia",price:0,stock:24},{id:"c10",name:"2 x 10 channel fascia",price:0,stock:24}],
+  hw:{wallPlate:0,splicePlate:0,tieback:0,screw:0,screwsPerEnd:2},
+  anchors:{lag:{name:"3/8\" SS lag (wood frame)",price:0},thru:{name:"SS threaded rod thru-bolt",price:0},wedge:{name:"Wedge anchor (solid masonry)",price:0},epoxy:{name:"Hilti epoxy + threaded rod",price:0}},
+  shapes:{straight:{name:"Straight",setup:15,cut:60,drill:2},tapered:{name:"Tapered",setup:15,cut:60,drill:2},curved:{name:"Curved",setup:15,cut:60,drill:2},custom:{name:"Custom (from drawings)",setup:30,cut:60,drill:2}},
+  lab:{outConn:15,plateFab:15,tieback:60,assemble:5,finalCheck:10,corner:60,grind:30,chanCut:2,fit:10,spliceJet:10,spliceWeld:30},
+  powder:{per100:2,fastenersHrs:2,customHrs:5},
+  install:{crew:3,hrsPer100:4,anchorsCant:4,anchorsTie:2,backOC:16}
+};
+const DEF_META={quoteNo:"V3EVRP",quoteDate:"2026-11-13"};
+const clone=o=>JSON.parse(JSON.stringify(o));
+function merge(d,s){if(Array.isArray(d)){if(!Array.isArray(s))return clone(d);return d.map((x,i)=>merge(x,s.find(y=>y&&(y.id?y.id===x.id:y.w===x.w))||s[i]))}
+  if(d&&typeof d==="object"){const o={};for(const k in d)o[k]=merge(d[k],s?s[k]:undefined);return o}return s===undefined||s===null||s===""?d:s}
+
+function migrate(saved,out){if(saved&&saved.ohMat===undefined)out.margin=33;return out}
+function newItem(over={}){return Object.assign({
+  qty:1, width:144, proj:36, style:'outrigger', blade:'b6', orient:'parallel', spacing:8, countOverride:'', secOverride:'', attach:'weld',
+  trim:'none', channel:'c8', support:'cant', shape:'straight', bar:6, supSp:96, supOverride:'', plateSize:'5" x 5" x 3/8"',
+  colorName:'TBD from Standard', colorNo:'', fastPC:false,
+  side:'front', facing:'', locDesc:'',
+  mountH:'In drawings', obstructions:'None', special:'', exterior:'Stucco', construction:'Wood frame', depth:'6"',
+  anchor:'lag', exposure:'Inland', notes:''
+},over)}
+function newJob(){return {name:'',no:'',margin:null,items:[newItem()],
+  colorSource:'standard', powderCost:0, driveHrs:1, miles:0, trips:'',
+  permitBldg:'Not included', permitEnc:'Not included', sidewalk:'Not included', historic:'Not included',
+  costPermit:'', costEquip:'', costEng:'', costOther:''}}
+
+/* ---------- state ---------- */
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let S=(c=>migrate(c,merge(DEF,c)))(store.get('ccp-sunshade-cfg')||{});
+let META=Object.assign({},DEF_META,store.get('ccp-sunshade-meta')||{});
+let PB=null,pbTimer=null,pbWriting=Promise.resolve(),pbShared=false;
+function savePricebook(){
+  store.set('ccp-sunshade-cfg',S);store.set('ccp-sunshade-meta',META);
+  if(!PB)return;
+  clearTimeout(pbTimer);
+  pbTimer=setTimeout(()=>{const body={cfg:clone(S),meta:{...META},updatedAt:new Date().toISOString()};
+    pbWriting=pbWriting.then(()=>PB.set(body)).catch(()=>setSync('Could not save to the shared price list. Changes are kept in this browser.'))},700);
+}
+function setSync(t){const el=document.getElementById('syncNote');if(el)el.innerHTML=t}
+function syncText(){return pbShared?'<b>Shared price list.</b> Changes save as you type, for everyone who uses this estimator.':'Saved in this browser only. Use Copy to move a price list to another computer.'}
+let JOB=store.get('ccp-sunshade-job');
+if(!JOB||!JOB.items||!JOB.items.length||JOB.items[0].width===undefined)JOB=newJob();
+JOB.items=JOB.items.map(it=>{const n=newItem(it);if(+n.supSp===60)n.supSp=96;return n});
+let cur=0,tab='proposal';
+const save=()=>store.set('ccp-sunshade-job',JOB);
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const money=n=>'$'+(Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const money0=n=>'$'+Math.round(n).toLocaleString('en-US');
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const r2=n=>Math.round(n*100)/100;
+const ftin=inches=>{const f=Math.floor(inches/12),i=r2(inches-f*12);return i?`${f}'-${i}"`:`${f}'`};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fb=id=>S.blades.find(b=>b.id===id)||S.blades[0];
+const fbar=w=>S.bars.find(b=>+b.w===+w)||S.bars[0];
+const fch=id=>S.channel.find(c=>c.id===id)||S.channel[0];
+const SUPPORT={cant:'Cantilever',tie:'Tie-back rods'};
+const STYLE={outrigger:'Outrigger (no frame)',framed:'Framed, channel fascia'};
+
+/* first-fit decreasing into stock lengths; pieces longer than stock are split */
+function packSticks(pieces,stock){
+  const segs=[];
+  pieces.forEach(p=>{let L=p.len;while(L>stock){segs.push({...p,len:stock,note:'spliced'});L-=stock}if(L>0)segs.push({...p,len:L})});
+  segs.sort((a,b)=>b.len-a.len);
+  const bins=[];
+  segs.forEach(s=>{const b=bins.find(b=>b.left>=s.len-1e-9);if(b){b.left-=s.len;b.cuts.push(s)}else bins.push({left:stock-s.len,cuts:[s]})});
+  return bins;
+}
+
+/* ---------- calc ---------- */
+function calcItem(it){
+  const W=num(it.width),Pj=num(it.proj),q=Math.max(1,Math.round(num(it.qty)));
+  const bl=fb(it.blade),framed=it.style==='framed',par=it.orient==='parallel';
+  const warn=[],missing=[];
+  const stockIn=num(bl.stock)*12;
+  const secMax=Math.min(num(S.sectionMax)*12,par?stockIn:1e9);
+  const autoSec=Math.max(1,Math.ceil(W/secMax));
+  const nSec=it.secOverride!==''?Math.max(1,Math.round(num(it.secOverride))):autoSec,secW=W/nSec;
+  if(secW>secMax+1e-9)warn.push(['bad',`Sections of ${ftin(r2(secW))} are longer than the ${ftin(secMax)} max.`]);
+  const sp=Math.max(1,num(it.spacing)),supSp=Math.max(12,num(it.supSp));
+  const autoSup=Math.ceil(secW/supSp)+1;
+  const nSup=it.supOverride!==''?Math.max(1,Math.round(num(it.supOverride))):autoSup;
+  const totSup=nSup*nSec;
+  const autoCount=par?Math.max(1,Math.round(Pj/sp)):Math.max(1,Math.round(secW/sp));
+  const perSec=it.countOverride!==''?Math.max(1,Math.round(num(it.countOverride))):autoCount;
+  const bLen=par?secW:Pj, blades=perSec*nSec;
+  const pts=(!framed&&par)?nSup:2;
+  const hasOut=!framed||it.support==='cant';
+  const nOut=hasOut?totSup:0,nTie=it.support==='tie'?totSup:0,plates=nOut+nTie;
+  const anchors=nOut*(it.support==='cant'?num(S.install.anchorsCant):num(S.install.anchorsTie))+nTie*num(S.install.anchorsTie)+((framed&&it.support==='tie')?Math.floor(W/Math.max(1,num(S.install.backOC)))+1:0);
+  const splices=framed?nSec-1:0;
+  const trim=(!framed&&it.trim!=='none')?fb(it.trim):null;
+  const bar=fbar(it.bar),ch=fch(it.channel),sh=S.shapes[it.shape]||S.shapes.straight,an=S.anchors[it.anchor]||S.anchors.lag;
+  const area=W*Pj/144;
+  const oLen=Pj+num(S.outExtra);
+
+  const mat=[],tx=1+num(S.taxPct)/100;
+  const add=(grp,desc,qty,unit,price,part,flag)=>{mat.push({grp,desc,qty,unit,price,ext:qty*price,part:part||''});if(qty>0&&!(price>0))missing.push(flag||desc)};
+  const cutGroups=[];
+  const stickLine=(grp,name,part,pieces,stockFt,ppf,flag)=>{const bins=packSticks(pieces,stockFt*12);cutGroups.push({name,part,bins,stockFt});add(grp,name,bins.length,`${stockFt}' stick`,r2(ppf*stockFt*tx),part,flag);return bins.length};
+  const bladePieces=[];for(let i=0;i<blades;i++)bladePieces.push({len:bLen,name:'Blade'});
+  const bSticks=stickLine('Blades',bl.name,bl.pn,bladePieces,num(bl.stock),num(bl.price),bl.name);
+  let trimSticks=0;
+  if(trim){const pc=[];for(let i=0;i<nSec;i++)pc.push({len:secW,name:'Front trim'});trimSticks=stickLine('Front trim',trim.name,trim.pn,pc,num(trim.stock),num(trim.price),trim.name)}
+  let barSticks=0;
+  if(nOut){const pc=[];for(let i=0;i<nOut;i++)pc.push({len:oLen,name:'Outrigger'});barSticks=stickLine('Outriggers',`1/4" x ${bar.w}" flat bar`,bar.pn,pc,num(S.barStock),num(bar.price),`1/4" x ${bar.w}" flat bar`);
+    if(oLen>num(S.barStock)*12)warn.push(['bad',`Outrigger ${ftin(oLen)} is longer than one ${S.barStock}' flat bar.`])}
+  let chSticks=0;
+  if(framed){const pc=[];for(let s=0;s<nSec;s++)pc.push({len:secW,name:'Front'},{len:secW,name:'Back'},{len:Pj,name:'Side L'},{len:Pj,name:'Side R'});chSticks=stickLine('Frame',ch.name,'',pc,num(ch.stock),num(ch.price),ch.name)}
+  add('Mounting',`Wall plate with clevis (${it.plateSize})`,plates,'ea',num(S.hw.wallPlate),'','Wall plate with clevis');
+  if(nTie)add('Mounting','Tie-back rod set (canopy tie-back)',nTie,'ea',num(S.hw.tieback),'','Tie-back rod set');
+  if(splices)add('Splice','Splice plate 3/8" alum, water jet',splices*2,'ea',num(S.hw.splicePlate),'','Splice plate');
+  if(it.attach==='screw')add('Fasteners','SS blade screws',blades*pts*num(S.hw.screwsPerEnd),'ea',num(S.hw.screw),'','SS blade screws');
+  add('Fasteners',an.name,anchors,'ea',num(an.price),'',an.name);
+  const matBase=mat.reduce((s,m)=>s+m.ext,0);
+
+  const L=S.lab,H={};
+  const atk=it.attach==='weld'?'weld':'screw';
+  H['Cut blades']=(blades*num(bl.cut)+(trim?nSec*num(trim.cut):0))/60;
+  H[it.attach==='weld'?'Weld blades':'Screw blades']=(blades*pts*num(bl[atk])+(trim?nSup*nSec*num(trim[atk]):0))/60;
+  H['Assemble blades']=blades*num(L.assemble)/60;
+  if(nOut){H['Outriggers water jet & drill']=nOut*(num(sh.cut)+num(sh.drill))/60;H['Outrigger to wall plate']=nOut*num(L.outConn)/60}
+  H['Wall plates fab']=plates*num(L.plateFab)/60;
+  if(nTie)H['Tie-back rods']=nTie*num(L.tieback)/60;
+  if(framed){H['Frame corners cut & weld']=4*nSec*num(L.corner)/60;H['Frame corners grind & finish']=4*nSec*num(L.grind)/60;H['Channel cuts, fit & square']=nSec*(4*num(L.chanCut)+num(L.fit))/60}
+  if(splices)H['Splices (water jet + weld)']=splices*(2*num(L.spliceJet)+num(L.spliceWeld))/60;
+  const powder=JOB.colorSource==='mill'?0:area/100*num(S.powder.per100)+(it.fastPC?num(S.powder.fastenersHrs):0);
+  if(powder)H['Powder coat (clean, prep, coat)']=powder;
+  H['Field install (man-hrs)']=area/100*num(S.install.hrsPer100)*Math.max(1,num(S.install.crew));
+  const hrs=Object.values(H).reduce((a,b)=>a+b,0);
+
+  if(it.support==='cant'&&Pj>num(S.cantMax))warn.push(['bad',`Cantilever projection ${ftin(Pj)} is over the ${ftin(num(S.cantMax))} max. Use tie-back rods.`]);
+  if(Pj>num(S.projMax))warn.push(['bad',`Projection ${ftin(Pj)} is over the ${ftin(num(S.projMax))} max.`]);
+  if(par&&sp<num(bl.depth))warn.push(['warn',`Blade spacing ${sp}" is tighter than the blade (${bl.depth}"). Blades will overlap.`]);
+  if(nSec>1)warn.push(['warn',`Width over ${ftin(secMax)}. Built in ${nSec} sections of ${ftin(r2(secW))}${framed?` with ${splices} splice${splices>1?'s':''}`:''}.`]);
+  return {it,q,W,Pj,area,warn,missing,bl,bar,ch,sh,an,trim,framed,nSec,autoSec,secW,nSup,autoSup,totSup,perSec,autoCount,blades,bLen,pts,nOut,nTie,plates,anchors,splices,oLen,bSticks,trimSticks,barSticks,chSticks,mat,matBase,H,hrs,cutGroups};
+}
+function calcJob(){
+  const items=JOB.items.map(calcItem);
+  let matBase=0,labHrs=0,area=0;const missing=new Set();
+  items.forEach(c=>{matBase+=c.matBase*c.q;labHrs+=c.hrs*c.q;area+=c.area*c.q;c.missing.forEach(m=>missing.add(m))});
+  const jobHrs={},crew=Math.max(1,num(S.install.crew));
+  const shapes=new Set(items.filter(c=>c.nOut).map(c=>c.it.shape));
+  let setup=0;shapes.forEach(s=>setup+=num((S.shapes[s]||{}).setup));
+  if(setup)jobHrs['Water jet program setup']=setup/60;
+  jobHrs['Final check & label']=num(S.lab.finalCheck)/60;
+  if(JOB.colorSource==='custom')jobHrs['Custom color match coordination']=num(S.powder.customHrs);
+  const onSite=area/100*num(S.install.hrsPer100);
+  const trips=JOB.trips!==''?Math.max(1,Math.round(num(JOB.trips))):Math.max(1,Math.ceil(onSite/8));
+  if(num(JOB.driveHrs))jobHrs['Drive time (man-hrs)']=num(JOB.driveHrs)*crew*trips;
+  labHrs+=Object.values(jobHrs).reduce((a,b)=>a+b,0);
+  const powderCost=(JOB.colorSource==='prismatic'||JOB.colorSource==='custom')?num(JOB.powderCost):0;
+  const freight=num(S.freight),mileage=trips*num(JOB.miles)*num(S.mileage);
+  const materials=matBase+powderCost+freight;
+  const labor=labHrs*num(S.rate);
+  const outsource=num(JOB.costPermit)+num(JOB.costEquip)+num(JOB.costEng)+num(JOB.costOther);
+  const sub=materials+labor+mileage+outsource;
+  const oh={mat:materials*num(S.ohMat),lab:labor*num(S.ohLab)};
+  const cost=sub+oh.mat+oh.lab;
+  const m=Math.min(90,Math.max(0,num(JOB.margin??S.margin)))/100;
+  const sell=cost/(1-m);
+  return {items,matBase,powderCost,freight,materials,labHrs,labor,mileage,outsource,sub,oh,cost,m,sell,area,jobHrs,trips,onSite,crew,missing};
+}
+
+/* ---------- forms ---------- */
+const opt=(o,v)=>Object.entries(o).map(([k,l])=>`<option value="${esc(k)}"${String(k)===String(v)?' selected':''}>${esc(typeof l==='string'?l:l.name)}</option>`).join('');
+const optA=(a,v)=>a.map(x=>`<option${String(x)===String(v)?' selected':''}>${esc(x)}</option>`).join('');
+function F(key,label,type='text',extra='',hint=''){const v=JOB.items[cur][key];
+  return `<label class="f">${label}<input id="i_${key}" data-k="${key}" type="${type}" value="${esc(v)}" ${extra}>${hint?`<span class="hint" id="h_${key}">${hint}</span>`:''}</label>`}
+function Sl(key,label,options,hint=''){return `<label class="f">${label}<select id="i_${key}" data-k="${key}">${options}</select>${hint?`<span class="hint" id="h_${key}">${hint}</span>`:''}</label>`}
+function C(key,label){const v=JOB.items[cur][key];return `<label class="f check"><input id="i_${key}" data-k="${key}" type="checkbox"${v?' checked':''}>${label}</label>`}
+function refreshHints(it,c){
+  const set=(id,t)=>{const e=document.getElementById(id);if(e)e.textContent=t};
+  const ph=(id,v)=>{const e=document.getElementById(id);if(e)e.placeholder=v};
+  set('h_width',ftin(num(it.width))+' · sections max '+S.sectionMax+"'");set('h_proj',ftin(num(it.proj)));
+  set('h_secOverride','Auto '+c.autoSec+'. Override to cut less drop.');ph('i_secOverride',c.autoSec);
+  set('h_countOverride','Auto '+c.autoCount+'. Enter count from drawings to override.');ph('i_countOverride',c.autoCount);
+  set('h_supOverride','Auto '+c.autoSup+'. Enter count from drawings to override.');ph('i_supOverride',c.autoSup);
+  set('h_bar','Cut to '+ftin(c.oLen));set('autoLine',autoLine(c));
+}
+const autoLine=c=>`${c.nSec} section${c.nSec>1?'s':''} of ${ftin(r2(c.secW))} · ${c.blades} blades @ ${ftin(r2(c.bLen))} · ${c.nOut?c.nOut+' outriggers · ':''}${c.nTie?c.nTie+' tie-backs · ':''}${c.plates} wall plates · ${c.anchors} anchors · ${r2(c.area)} sq ft`;
+
+function renderForm(){
+  const it=JOB.items[cur],c=calcItem(it),framed=it.style==='framed';
+  const bladeOpts=Object.fromEntries(S.blades.map(b=>[b.id,b.name]));
+  $('#form').innerHTML=`
+  <fieldset><legend>Size &amp; style</legend><div class="grid">
+    ${F('qty','Quantity','number','min="1" step="1"')}
+    ${F('width','Width (in)','number','min="1" step="0.25"',ftin(num(it.width))+' · sections max '+S.sectionMax+"'")}
+    ${F('proj','Projection (in)','number','min="1" step="0.25"',ftin(num(it.proj)))}
+    ${F('secOverride','Sections','number','min="1" step="1" placeholder="'+c.autoSec+'"','Auto '+c.autoSec+'. Override to cut less drop.')}
+    ${Sl('style','Style',opt(STYLE,it.style))}
+    ${framed?Sl('channel','Channel fascia',opt(Object.fromEntries(S.channel.map(x=>[x.id,x.name])),it.channel),'Front, back and 2 sides'):Sl('trim','Front trim',opt({none:'None',bn:'6" x 3" Half Round Bull Nose',sb:'5" Shadow Box'},it.trim))}
+  </div></fieldset>
+  <fieldset><legend>Blades</legend><div class="grid">
+    ${Sl('blade','Blade profile',opt(bladeOpts,it.blade),c.bl.pn+' · '+c.bl.stock+"' stock")}
+    ${Sl('orient','Blades run',opt({parallel:'Parallel to wall',perp:'Front to back'},it.orient))}
+    ${F('spacing','Blade spacing on center (in)','number','min="1" step="0.25"')}
+    ${F('countOverride','Blades per section','number','min="1" step="1" placeholder="'+c.autoCount+'"','Auto '+c.autoCount+'. Enter count from drawings to override.')}
+    ${Sl('attach','Attachment',opt({weld:'Welded',screw:'Screwed'},it.attach),c.pts+' attachment points per blade')}
+  </div></fieldset>
+  <fieldset><legend>Support</legend><div class="grid">
+    ${Sl('support','Support',opt(SUPPORT,it.support))}
+    ${(!framed||it.support==='cant')?Sl('shape','Outrigger shape',opt(S.shapes,it.shape))+Sl('bar','Outrigger flat bar',S.bars.map(b=>`<option value="${b.w}"${+b.w===+it.bar?' selected':''}>1/4" x ${b.w}"</option>`).join(''),'Cut to '+ftin(c.oLen)):''}
+    ${F('supSp',(framed&&it.support==='tie'?'Tie-back':'Outrigger')+' spacing (in)','number','min="12" step="1"')}
+    ${F('supOverride','Supports per section','number','min="1" step="1" placeholder="'+c.autoSup+'"','Auto '+c.autoSup+'. Enter count from drawings to override.')}
+    ${F('plateSize','Wall plate')}
+    <div class="auto wide" id="autoLine">${autoLine(c)}</div>
+  </div></fieldset>
+  <fieldset><legend>Finish</legend><div class="grid">
+    ${F('colorName','Color name')}
+    ${F('colorNo','Color number')}
+    ${C('fastPC','Powder coat fasteners')}
+  </div></fieldset>
+  <fieldset><legend>Location</legend><div class="grid">
+    ${F('side','Side of building','text','placeholder="front"')}
+    ${F('facing','Facing','text','placeholder="Broughton St"')}
+    <label class="f wide">Description (location, access)<textarea id="i_locDesc" data-k="locDesc">${esc(it.locDesc)}</textarea></label>
+  </div></fieldset>
+  <fieldset><legend>Site &amp; wall <span class="tag">Internal only</span></legend><div class="grid">
+    ${F('mountH','Mounting height')}
+    ${F('obstructions','Obstructions')}
+    ${F('special','Special equipment','text','placeholder="Lift or genies"')}
+    ${Sl('exterior','Wall exterior',optA(['Vinyl siding','Wood siding','Stucco','Brick','Other'],it.exterior))}
+    ${Sl('construction','Wall construction',optA(['Wood frame','Masonry','Steel frame','Other'],it.construction))}
+    ${F('depth','Wall depth')}
+    ${Sl('anchor','Anchor type',opt(S.anchors,it.anchor),'Prices live under Prices & rules')}
+    ${Sl('exposure','Exposure',optA(['On the water','Near the water','Inland','High wind'],it.exposure))}
+    <label class="f wide">Design and fabrication notes<textarea id="i_notes" data-k="notes">${esc(it.notes)}</textarea></label>
+  </div></fieldset>`;
+}
+function renderJobForm(){
+  const j=JOB,inc=['Included','Not included'];
+  const s=(k,l,o)=>`<label class="f">${l}<select id="j_${k}" data-j="${k}">${o}</select></label>`;
+  const f=(k,l,ph='',hint='')=>`<label class="f">${l}<input id="j_${k}" data-j="${k}" type="number" step="0.01" min="0" value="${esc(j[k])}" placeholder="${ph}">${hint?`<span class="hint">${hint}</span>`:''}</label>`;
+  $('#jobForm').innerHTML=`
+    ${s('colorSource','Color source',opt({standard:'CCP standard',prismatic:'Prismatic stock color',custom:'Custom match',mill:'Mill finish (no powder)'},j.colorSource))}
+    ${(j.colorSource==='prismatic'||j.colorSource==='custom')?f('powderCost','Powder cost $','0','Marked up with materials'):''}
+    ${f('driveHrs','Drive hrs (round trip)','0','x '+S.install.crew+' men per trip')}
+    ${f('miles','Round-trip miles','0','$'+S.mileage+' per mile')}
+    ${f('trips','Trips','auto','Auto from install hours')}
+    ${s('permitBldg','Building permit',optA(inc,j.permitBldg))}
+    ${s('permitEnc','Encroachment permit',optA(inc,j.permitEnc))}
+    ${s('sidewalk','Sidewalk closure',optA(inc,j.sidewalk))}
+    ${s('historic','Historic approval',optA(inc,j.historic))}
+    ${f('costPermit','Permit cost $','estimator')}
+    ${f('costEquip','Equipment rental $','estimator')}
+    ${f('costEng','Engineering $','estimator')}
+    ${f('costOther','Other outsource $','estimator')}`;
+}
+function renderChips(){
+  $('#itemChips').innerHTML=JOB.items.map((it,i)=>`<button class="chip" data-i="${i}" aria-pressed="${i===cur}">${num(it.qty)>1?esc(it.qty)+' × ':''}${ftin(num(it.width))} × ${ftin(num(it.proj))}</button>`).join('');
+}
+
+/* ---------- outputs ---------- */
+function proposalText(J){
+  return J.items.map(c=>{
+    const it=c.it,q=c.q;
+    const color=[it.colorName,it.colorNo].filter(Boolean).join(' ');
+    const loc=`(${it.side||'___'} side of building${it.facing?`, facing ${it.facing}`:''})`;
+    const frame=c.framed?`Frame: (${c.ch.name.replace(' channel fascia','')}) Channel Fascia`:`Outriggers: Aluminum 1/4" x ${c.bar.w}" ${c.sh.name.toLowerCase()}${c.trim?`\nFront Trim: (${c.trim.name})`:''}`;
+    const support=it.support==='tie'?'Tie-back: Aluminum w/steel Threaded Rod':'Support: Cantilever';
+    return `${q} New (${c.bl.name}) ${c.framed?'Framed':'Outrigger'} Aluminum Sunshade${q>1?'s':''} with the following description:
+Size: Width: ${it.width}" Projection: ${it.proj}"
+Blades: (${c.bl.name}) ${it.spacing}" on center, ${it.orient==='parallel'?'running parallel to the wall':'running front to back'}
+${frame}
+${support}
+Wall Plate: (${it.plateSize}) with clevis
+${JOB.colorSource==='mill'?'Finish: Mill finish aluminum':`Powder Coated: Color: ${color||'TBD'}`}
+Building Permit: ${JOB.permitBldg} / Encroachment Permit: ${JOB.permitEnc} / Sidewalk Closure: ${JOB.sidewalk} / Historic Approval: ${JOB.historic}
+Location: ${loc}${it.locDesc?`  Description: ${it.locDesc}`:''}
+Installation: All of the necessary labor, tools, and safety equipment to perform the Installation of the above product during normal business hours.
+The General Contractor is responsible for supplying and installing blocking if required.`;
+  }).join('\n\n');
+}
+function workText(J){
+  const head=`JOB: ${JOB.name||'(no name)'}${JOB.no?'  #'+JOB.no:''}\nColor source: ${{standard:'CCP standard',prismatic:'Prismatic stock',custom:'Custom match',mill:'Mill finish'}[JOB.colorSource]}\n`;
+  return head+'\n'+J.items.map((c,i)=>{const it=c.it;
+    return `SUNSHADE ${i+1}  (qty ${c.q})  ${it.width}" W x ${it.proj}" P  ${r2(c.area)} sq ft each
+  Style: ${STYLE[it.style]}${c.framed?', '+c.ch.name:''}${c.trim?', front trim '+c.trim.name:''}
+  Sections: ${c.nSec} @ ${ftin(r2(c.secW))}${c.splices?`, ${c.splices} splice${c.splices>1?'s':''}`:''}
+  Blades: ${c.bl.name} ${c.bl.pn}, ${c.perSec} per section @ ${ftin(r2(c.bLen))}, ${c.blades} total, ${it.spacing}" o.c., ${it.orient==='parallel'?'parallel to wall':'front to back'}, ${it.attach==='weld'?'welded':'screwed'} (${c.pts} points each)
+  Support: ${SUPPORT[it.support]}${c.nOut?`, ${c.nOut} outriggers (${c.sh.name}, 1/4" x ${c.bar.w}" cut to ${ftin(c.oLen)})`:''}${c.nTie?`, ${c.nTie} tie-back rods`:''}
+  Wall plates: ${c.plates} x ${it.plateSize} with clevis
+  Powder: ${JOB.colorSource==='mill'?'none (mill)':[it.colorName,it.colorNo].filter(Boolean).join(' ')||'TBD'}; powder-coat fasteners: ${it.fastPC?'yes':'no'}
+  Mounting height: ${it.mountH}
+  Obstructions: ${it.obstructions}
+  Special equipment: ${it.special||'None'}
+  Wall: ${it.exterior} over ${it.construction}, depth ${it.depth}
+  Anchors: ${c.anchors} x ${c.an.name}
+  Exposure: ${it.exposure}
+  Location: ${it.side} side${it.facing?', facing '+it.facing:''}${it.locDesc?'. '+it.locDesc:''}
+  Notes: ${it.notes||'None'}`}).join('\n\n');
+}
+function bomHTML(J){
+  let rows='';
+  J.items.forEach((c,i)=>{
+    rows+=`<tr class="grp"><td colspan="5">Sunshade ${i+1} · qty ${c.q} · ${ftin(c.W)} × ${ftin(c.Pj)}</td></tr>`;
+    c.mat.forEach(m=>rows+=`<tr><td>${esc(m.grp)}</td><td>${esc(m.desc)}${m.part?` <span class="note">${esc(m.part)}</span>`:''}</td><td class="n">${r2(m.qty*c.q)} ${esc(m.unit)}</td><td class="n">${money(m.price)}</td><td class="n">${money(m.ext*c.q)}</td></tr>`)});
+  if(J.powderCost)rows+=`<tr class="grp"><td colspan="4">Powder</td><td class="n">${money(J.powderCost)}</td></tr>`;
+  rows+=`<tr class="grp"><td colspan="4">Freight / will call</td><td class="n">${money(J.freight)}</td></tr>`;
+  let cuts='';
+  J.items.forEach((c,i)=>c.cutGroups.forEach(g=>{
+    cuts+=`<tr class="grp"><td colspan="3">Sunshade ${i+1} · ${esc(g.name)} ${esc(g.part)} · ${g.bins.length} stick${g.bins.length>1?'s':''} per sunshade</td></tr>`;
+    g.bins.forEach((b,k)=>{const grp={};b.cuts.forEach(x=>{const key=x.name+' '+ftin(r2(x.len))+(x.note?' ('+x.note+')':'');grp[key]=(grp[key]||0)+1});
+      cuts+=`<tr><td>Stick ${k+1}</td><td>${Object.entries(grp).map(([k2,n])=>(n>1?n+' × ':'')+esc(k2)).join(' · ')}</td><td class="n">drop ${ftin(r2(b.left))}</td></tr>`})}));
+  return `<p class="note" style="margin-top:0">Eastern Metal items include ${S.taxPct}% sales tax.</p><h3>Materials</h3><div class="scroll"><table class="bom"><thead><tr><th>Group</th><th>Item</th><th>Qty</th><th>Unit $</th><th>Ext</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <h3 style="margin-top:22px">Cut list</h3><div class="scroll"><table class="bom"><thead><tr><th>Stick</th><th>Cuts</th><th>Drop</th></tr></thead><tbody>${cuts}</tbody></table></div>`;
+}
+function hoursHTML(J){
+  let rows='';
+  J.items.forEach((c,i)=>{rows+=`<tr class="grp"><td>Sunshade ${i+1} · qty ${c.q}</td><td class="n">each</td><td class="n">total</td></tr>`;
+    Object.entries(c.H).forEach(([k,v])=>rows+=`<tr><td>${esc(k)}</td><td class="n">${r2(v)}</td><td class="n">${r2(v*c.q)}</td></tr>`)});
+  rows+=`<tr class="grp"><td colspan="3">Job</td></tr>`;Object.entries(J.jobHrs).forEach(([k,v])=>rows+=`<tr><td>${esc(k)}</td><td></td><td class="n">${r2(v)}</td></tr>`);
+  rows+=`<tr class="grp"><td>Total labor hours</td><td></td><td class="n">${r2(J.labHrs)}</td></tr>`;
+  return `<p class="note" style="margin-top:0">Install: ${J.crew} men, ${r2(J.onSite)} hrs on site, ${J.trips} trip${J.trips>1?'s':''}.</p><div class="scroll"><table class="bom" style="min-width:420px"><thead><tr><th>Labor</th><th>Hrs</th><th>Hrs</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function pricesHTML(){
+  const ph=v=>!(num(v)>0);
+  const pr=(path,label,v)=>`<div class="prow${ph(v)?' ph':''}"><span>${esc(label)}</span><input id="p_${path.replace(/\./g,'_')}" type="number" step="0.001" min="0" data-s="${path}" value="${esc(v)}" aria-label="${esc(label)}"></div>`;
+  const rl=(path,label,v)=>`<div class="prow"><span>${esc(label)}</span><input id="r_${path.replace(/\./g,'_')}" type="number" step="0.01" data-s="${path}" value="${esc(v)}" aria-label="${esc(label)}"></div>`;
+  const g=p=>p.split('.').reduce((a,k)=>a[k],S);
+  const grp=(t,list,fn)=>`<div><h3>${t}</h3>${list.map(([p,l])=>fn(p,l,g(p))).join('')}</div>`;
+  const bn=(p)=>`<input type="number" step="any" data-s="${p}" value="${esc(g(p))}" aria-label="${p}">`;
+  return `<div class="eastern">
+    <div class="head">
+      <div><h3 style="margin:0 0 4px">Eastern Metal Supply</h3><div class="note">Prices per foot before tax, as quoted. ${S.taxPct}% sales tax is added in the estimate.</div></div>
+      <div class="meta">
+        <label class="f">Quote #<input id="m_quoteNo" data-m="quoteNo" value="${esc(META.quoteNo)}"></label>
+        <label class="f">Quote date<input id="m_quoteDate" data-m="quoteDate" type="date" value="${esc(META.quoteDate)}"></label>
+      </div>
+    </div>
+    <div class="scroll"><table class="bom"><thead><tr><th>Blade / trim</th><th>$ per ft</th><th>Stock ft</th><th>Cut min</th><th>Weld min / end</th><th>Screw min / end</th><th>Width in</th></tr></thead><tbody>
+    ${S.blades.map((b,i)=>`<tr><td>${esc(b.name)} <span class="note">${esc(b.pn)}</span></td><td>${bn(`blades.${i}.price`)}</td><td>${bn(`blades.${i}.stock`)}</td><td>${bn(`blades.${i}.cut`)}</td><td>${bn(`blades.${i}.weld`)}</td><td>${bn(`blades.${i}.screw`)}</td><td>${bn(`blades.${i}.depth`)}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="note">Tommy gave weld times only. Screw times start equal to weld times.</p>
+    <div class="pricegrid" style="margin-top:10px">
+      ${grp('Flat bar & channel ($ per ft)',S.bars.map((b,i)=>[`bars.${i}.price`,`1/4" x ${b.w}" flat bar ${b.pn}`]).concat(S.channel.map((c,i)=>[`channel.${i}.price`,c.name])),pr)}
+    </div>
+  </div>
+  <div class="bar"><button class="btn primary" id="easternReq">Copy Eastern price request</button><button class="btn" id="copyPrices">Copy price list</button><button class="btn" id="pastePrices">Load price list…</button><span class="sync" id="syncNote">${syncText()}</span></div>
+  <textarea id="priceIO" hidden placeholder="Paste a copied price list here, then press Load again"></textarea>
+  <div class="pricegrid">
+    ${grp('Mounting & splice ($ each)',[['hw.wallPlate','Wall plate with clevis, 3/8"'],['hw.tieback','Tie-back rod set'],['hw.splicePlate','Splice plate 3/8" alum']],pr)}
+    ${grp('Fasteners ($ each)',[['hw.screw','SS blade screw']].concat(Object.keys(S.anchors).map(k=>[`anchors.${k}.price`,S.anchors[k].name])),pr)}
+    ${grp('Outriggers (min)',Object.keys(S.shapes).flatMap(k=>[[`shapes.${k}.setup`,S.shapes[k].name+' program setup / job'],[`shapes.${k}.cut`,S.shapes[k].name+' water jet / pc'],[`shapes.${k}.drill`,S.shapes[k].name+' drill / pc']]).concat([['lab.outConn','Outrigger to wall plate / pc']]),rl)}
+    ${grp('Shop labor (min)',[['lab.plateFab','Wall plate fab, each'],['lab.tieback','Tie-back rod, each'],['lab.assemble','Assemble, per blade'],['lab.finalCheck','Final check & label, per job'],['lab.corner','Frame corner cut & weld'],['lab.grind','Frame corner grind & finish'],['lab.chanCut','Channel cut'],['lab.fit','Fit & square, per section'],['lab.spliceJet','Splice plate water jet, each'],['lab.spliceWeld','Splice weld-in, per splice']],rl)}
+    ${grp('Powder & install',[['powder.per100','Powder coat hrs per 100 sq ft'],['powder.fastenersHrs','Fastener powder coat hrs per sunshade'],['powder.customHrs','Custom color match hrs'],['install.crew','Install crew size'],['install.hrsPer100','Install crew hrs per 100 sq ft'],['install.anchorsCant','Anchors per cantilever outrigger'],['install.anchorsTie','Anchors per tie-back / hung plate'],['install.backOC','Back channel anchor spacing (in)']],rl)}
+    ${grp('Rates & limits',[['rate','Labor rate $/hr (loaded)'],['ohMat','Materials overhead (x materials)'],['ohLab','Labor overhead (x labor)'],['margin','Default margin %'],['taxPct','Sales tax on Eastern material %'],['freight','Freight / will call per job $'],['mileage','Mileage $ per mile'],['sectionMax','Max section length (ft)'],['cantMax','Max cantilever projection (in)'],['projMax','Max projection (in)'],['barStock','Flat bar stock length (ft)'],['outExtra','Outrigger length past projection (in)'],['hw.screwsPerEnd','Screws per blade attachment']],rl)}
+  </div>`;
+}
+function easternRequest(){
+  const L=['Hi,','','Please send updated pricing on the items below. Same material and stock lengths as our last quote'+(META.quoteNo?' (#'+META.quoteNo+(META.quoteDate?', '+META.quoteDate:'')+')':'')+'. Price per foot, before tax, please.','','Part #      Description                          Stock    Last price/ft'];
+  const row=(pn,d,st,p)=>L.push(`${(pn||'-').padEnd(12)}${d.padEnd(37)}${(st+"'").padEnd(9)}${num(p)>0?'$'+num(p).toFixed(3):'need price'}`);
+  L.push('','SUNSHADE BLADES AND TRIM');S.blades.forEach(b=>row(b.pn,b.name,b.stock,b.price));
+  L.push('','FLAT BAR (outriggers)');S.bars.forEach(b=>row(b.pn,'1/4" x '+b.w+'" flat bar',S.barStock,b.price));
+  L.push('','CHANNEL FASCIA');S.channel.forEach(c=>row('',c.name,c.stock,c.price));
+  L.push('','Thank you,','Andrew Barber','Coastal Canvas Products','912-236-2417');
+  return L.join('\n');
+}
+function renderOut(J){
+  const o=$('#out');
+  if(tab==='proposal')o.innerHTML=`<div class="bar"><button class="btn primary" data-copy="p">Copy proposal text</button><span class="note">Paste into the Square description. Internal fields are left off.</span></div><pre class="txt" id="txt_p">${esc(proposalText(J))}</pre>`;
+  if(tab==='work')o.innerHTML=`<div class="bar"><button class="btn primary" data-copy="w">Copy work order</button><span class="note">For the scope of work, work order, and estimate. Not for the proposal.</span></div><pre class="txt" id="txt_w">${esc(workText(J))}</pre>`;
+  if(tab==='bom')o.innerHTML=bomHTML(J);
+  if(tab==='hours')o.innerHTML=hoursHTML(J);
+  if(tab==='prices'&&!o.querySelector('#m_quoteNo'))o.innerHTML=pricesHTML();
+}
+function renderSide(J){
+  $('#sell').textContent=money0(J.sell);
+  $('#sellSub').textContent=`${r2(J.area)} sq ft · ${J.area?money(J.sell/J.area):'$0'}/sq ft · profit ${money0(J.sell-J.cost)}`;
+  const mp=Math.round(J.m*100);
+  $('#mkVal').textContent=mp+'%';$('#margin').value=mp;
+  $('#sheet').innerHTML=`
+    <tr class="sec"><td>Costs</td><td></td></tr>
+    <tr><td>Materials (incl. tax)</td><td>${money(J.matBase)}</td></tr>
+    ${J.powderCost?`<tr><td>Powder</td><td>${money(J.powderCost)}</td></tr>`:''}
+    <tr><td>Freight / will call</td><td>${money(J.freight)}</td></tr>
+    <tr><td>Labor (${r2(J.labHrs)} hrs)</td><td>${money(J.labor)}</td></tr>
+    <tr><td>Mileage</td><td>${money(J.mileage)}</td></tr>
+    <tr><td>Outsource</td><td>${money(J.outsource)}</td></tr>
+    <tr class="tot"><td>Subtotal</td><td>${money(J.sub)}</td></tr>
+    <tr class="sec"><td>Overhead</td><td></td></tr>
+    <tr><td>Materials × ${num(S.ohMat)}</td><td>${money(J.oh.mat)}</td></tr>
+    <tr><td>Labor × ${num(S.ohLab)}</td><td>${money(J.oh.lab)}</td></tr>
+    <tr class="grand"><td>Total factory cost</td><td>${money(J.cost)}</td></tr>
+    <tr><td>Margin ${mp}%</td><td>${money(J.sell-J.cost)}</td></tr>
+    <tr class="tot"><td>Selling price</td><td>${money(J.sell)}</td></tr>`;
+  const w=[];
+  J.items.forEach((c,i)=>c.warn.forEach(([k,t])=>w.push(`<div class="w ${k}"><b>Sunshade ${i+1}:</b> ${esc(t)}</div>`)));
+  if(!num(JOB.costPermit)&&JOB.permitBldg==='Included')w.push(`<div class="w warn">Building permit is included but has no cost entered.</div>`);
+  if(!w.length)w.push(`<div class="w ok">Within size limits.</div>`);
+  $('#warns').innerHTML=w.join('');
+  const miss=[...J.missing];
+  $('#phBanner').hidden=!miss.length;
+  $('#phText').innerHTML=miss.length?`<b>Not priced yet:</b> ${miss.map(esc).join(', ')}. These count as $0 until entered under Prices &amp; rules.`:'';
+}
+function render(full=true){
+  if(cur>=JOB.items.length)cur=JOB.items.length-1;
+  $('#jobName').value=JOB.name;$('#jobNo').value=JOB.no;
+  if(full){renderChips();renderForm();renderJobForm()}
+  const J=calcJob();renderSide(J);renderOut(J);
+  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.t===tab));
+}
+function setPath(o,p,v){const k=p.split('.');let t=o;for(let i=0;i<k.length-1;i++)t=t[k[i]];t[k[k.length-1]]=v}
+
+/* ---------- events ---------- */
+document.addEventListener('input',e=>{
+  const el=e.target;
+  if(el.dataset.k){const it=JOB.items[cur],k=el.dataset.k;it[k]=el.type==='checkbox'?el.checked:el.value;
+    if(k==='style'||k==='support'){if(it.style==='framed'&&it.support==='tie'&&+it.supSp===96)it.supSp=120;else if(!(it.style==='framed'&&it.support==='tie')&&+it.supSp===120)it.supSp=96}
+    save();
+    if(el.tagName==='SELECT'||el.type==='checkbox'){render(true);const n=document.getElementById(el.id);if(n)n.focus()}
+    else{renderChips();const J=calcJob();renderSide(J);renderOut(J);refreshHints(it,calcItem(it))}
+    return}
+  if(el.dataset.j){JOB[el.dataset.j]=el.value;save();if(el.tagName==='SELECT'){renderJobForm();const n=document.getElementById(el.id);if(n)n.focus()}const J=calcJob();renderSide(J);renderOut(J);return}
+  if(el.dataset.s){setPath(S,el.dataset.s,el.value===''?0:num(el.value));savePricebook();const r=el.closest('.prow');if(r&&r.classList.contains('ph')&&num(el.value)>0)r.classList.remove('ph');const J=calcJob();renderSide(J);return}
+  if(el.dataset.m){META[el.dataset.m]=el.value;savePricebook();return}
+  if(el.id==='margin'){JOB.margin=num(el.value);save();const J=calcJob();renderSide(J);if(tab!=='prices')renderOut(J);return}
+  if(el.id==='jobName'){JOB.name=el.value;save();if(tab==='work')renderOut(calcJob());return}
+  if(el.id==='jobNo'){JOB.no=el.value;save();if(tab==='work')renderOut(calcJob());return}
+});
+document.addEventListener('change',e=>{if(e.target.dataset.s&&tab==='prices'){const a=document.activeElement;if(!a||!a.dataset.s){$('#out').innerHTML='';render(false)}}});
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.i!==undefined){cur=+b.dataset.i;render();return}
+  if(b.dataset.t){tab=b.dataset.t;render(false);return}
+  if(b.id==='addItem'){JOB.items.push(newItem());cur=JOB.items.length-1;save();render();return}
+  if(b.id==='dupItem'){JOB.items.push(JSON.parse(JSON.stringify(JOB.items[cur])));cur=JOB.items.length-1;save();render();return}
+  if(b.id==='delItem'){if(JOB.items.length>1){JOB.items.splice(cur,1);cur=Math.max(0,cur-1);save();render()}return}
+  if(b.id==='newJob'){if(b.dataset.arm){JOB=newJob();cur=0;save();render();b.textContent='New job';delete b.dataset.arm}else{b.dataset.arm=1;b.textContent='Tap again to clear';setTimeout(()=>{b.textContent='New job';delete b.dataset.arm},3000)}return}
+  if(b.dataset.copy){const t=document.getElementById('txt_'+b.dataset.copy).textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(err){const r=document.createRange();r.selectNodeContents(document.getElementById('txt_'+b.dataset.copy));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected. Press Ctrl+C'}setTimeout(()=>b.textContent=b.dataset.copy==='p'?'Copy proposal text':'Copy work order',2000);return}
+  if(b.id==='easternReq'){const t=easternRequest(),io=$('#priceIO');try{await navigator.clipboard.writeText(t);b.textContent='Copied. Paste into your email'}catch(err){b.textContent='Selected below. Press Ctrl+C'}io.hidden=false;io.value=t;io.select();setTimeout(()=>b.textContent='Copy Eastern price request',2500);return}
+  if(b.id==='copyPrices'){const t=JSON.stringify({cfg:S,meta:META});try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(err){const io=$('#priceIO');io.hidden=false;io.value=t;io.select();b.textContent='Selected below'}setTimeout(()=>b.textContent='Copy price list',2000);return}
+  if(b.id==='pastePrices'){const io=$('#priceIO');if(io.hidden||!io.value.trim()){io.hidden=false;io.value='';io.focus();return}try{const d=JSON.parse(io.value);if(!d.cfg)throw 0;S=migrate(d.cfg,merge(DEF,d.cfg));if(d.meta)META=Object.assign({},DEF_META,d.meta);savePricebook();$('#out').innerHTML='';render()}catch(err){io.value='That text is not a copied price list. Copy it again from the other computer.'}return}
+});
+render();
+/* shared price book */
+(async()=>{
+  const db=window.claude&&window.claude.use?await window.claude.use('db'):null;
+  if(!db)return;
+  PB=db.doc('settings/pricebook');
+  PB.onSnapshot(snap=>{
+    pbShared=true;
+    if(!snap.exists){if(!snap.metadata.fromCache)savePricebook();setSync(syncText());return}
+    if(snap.metadata.hasPendingWrites)return;
+    const d=snap.data()||{};
+    S=migrate(d.cfg||{},merge(DEF,d.cfg||{}));if(d.cfg&&d.cfg.ohMat===undefined)savePricebook();META=Object.assign({},DEF_META,d.meta||{});
+    store.set('ccp-sunshade-cfg',S);store.set('ccp-sunshade-meta',META);
+    const a=document.activeElement,typing=a&&(a.dataset.s||a.dataset.m);
+    if(tab==='prices'&&!typing)$('#out').innerHTML='';
+    render(false);if(!typing)setSync(syncText());
+  },()=>{pbShared=false;setSync('Shared price list is not available right now. Changes are kept in this browser.')});
+})();
+</script>
+</body></html>

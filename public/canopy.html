@@ -1,0 +1,735 @@
+<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<script>window.CCP_APP="canopy";</script><script src="shim.js"></script>
+<title>CCP Canopy Estimator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: shop-floor estimating sheet. Navy header band, form left, sticky cost sheet right, outputs below. */
+:root{
+  --bg:#f3f5f7; --panel:#ffffff; --ink:#14222e; --muted:#5b6b78; --line:#d7dee4;
+  --navy:#1b3a52; --navy-ink:#ffffff; --accent:#d9692b; --accent-soft:#fbe9de;
+  --ok:#2f7d4f; --warn:#a86a00; --warn-soft:#fff3d6; --bad:#b33a2e; --bad-soft:#fbe4e1;
+  --field:#f8fafb;
+  --f-display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1820; --panel:#16222c; --ink:#e6edf2; --muted:#93a4b2; --line:#2a3a47;
+  --navy:#1b3a52; --navy-ink:#ffffff; --accent:#ef8a4f; --accent-soft:#3a2518;
+  --ok:#6cc08f; --warn:#e3b04b; --warn-soft:#3a2f14; --bad:#ef7d70; --bad-soft:#3b1d1a;
+  --field:#1b2935; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1820; --panel:#16222c; --ink:#e6edf2; --muted:#93a4b2; --line:#2a3a47;
+  --navy:#1b3a52; --navy-ink:#ffffff; --accent:#ef8a4f; --accent-soft:#3a2518;
+  --ok:#6cc08f; --warn:#e3b04b; --warn-soft:#3a2f14; --bad:#ef7d70; --bad-soft:#3b1d1a;
+  --field:#1b2935; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--navy)}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
+header.top{background:var(--navy);color:var(--navy-ink)}
+header.top .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding-block:14px}
+.brand{font-family:var(--f-display);font-weight:700;font-size:26px;letter-spacing:.02em;text-transform:uppercase;line-height:1}
+.brandrow{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{background:#fff;border-radius:6px;padding:6px 10px;display:flex;line-height:0}
+.logo img{height:40px;width:auto;max-width:100%}
+@media (max-width:560px){.logo img{height:30px}}
+.brand small{display:block;font-family:var(--f-body);font-weight:500;font-size:12px;letter-spacing:.12em;opacity:.75;margin-top:4px}
+.jobname{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.jobname input{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:6px;padding:7px 10px;font:inherit;min-width:0;width:240px}
+.jobname input::placeholder{color:rgba(255,255,255,.6)}
+.banner{background:var(--warn-soft);color:var(--ink);border-bottom:1px solid var(--line)}
+.banner .wrap{padding-block:8px;font-size:13.5px}
+.banner b{color:var(--warn)}
+main .wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;padding-block:20px;align-items:start}
+@media (max-width:980px){main .wrap{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.panel>.hd{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.panel>.bd{padding:16px}
+h2{font-family:var(--f-display);font-weight:600;font-size:20px;letter-spacing:.02em;text-transform:uppercase;margin:0}
+h3{font-family:var(--f-display);font-weight:600;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.items{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:7px 12px;font:inherit;font-size:13.5px;font-weight:500;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{color:var(--bad)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+fieldset{border:0;margin:0 0 18px;padding:0}
+fieldset:last-child{margin-bottom:0}
+legend{padding:0;margin-bottom:10px;font-family:var(--f-display);font-weight:600;font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;gap:8px;align-items:center}
+legend .tag{font-family:var(--f-body);font-size:11px;letter-spacing:.06em;background:var(--accent-soft);color:var(--accent);padding:2px 7px;border-radius:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.grid .wide{grid-column:1/-1}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;color:var(--muted);min-width:0}
+label.f .hint{font-weight:400;font-size:11.5px}
+input,select,textarea{font:inherit;font-size:14.5px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%;min-width:0}
+textarea{resize:vertical;min-height:58px}
+input[type=number]{font-family:var(--f-mono);font-size:14px}
+.check{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink);font-weight:500}
+.check input{width:auto}
+.auto{font-family:var(--f-mono);font-size:12px;color:var(--muted)}
+.side{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);display:flex;flex-direction:column;gap:16px}
+@media (max-width:980px){.side{position:static}}
+.price{padding:18px 16px;border-bottom:1px solid var(--line)}
+.price .lbl{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.price .big{font-family:var(--f-display);font-weight:700;font-size:44px;line-height:1.05;font-variant-numeric:tabular-nums}
+.price .sub{font-family:var(--f-mono);font-size:12.5px;color:var(--muted)}
+.mk{padding:12px 16px;border-bottom:1px solid var(--line)}
+.mk-row{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--muted)}
+.mk-row b{font-family:var(--f-mono);font-size:18px;color:var(--ink)}
+input[type=range]{padding:0;background:none;border:0;accent-color:var(--accent);margin-top:6px}
+table.sheet{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+table.sheet td{padding:5px 16px}
+table.sheet td:last-child{text-align:right;font-family:var(--f-mono);font-size:13px}
+table.sheet tr.sec td{padding-top:12px;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+table.sheet tr.tot td{border-top:1px solid var(--line);font-weight:600}
+table.sheet tr.grand td{border-top:2px solid var(--ink);font-weight:700;padding-block:9px}
+.warns{display:flex;flex-direction:column;gap:6px;padding:12px 16px}
+.w{font-size:13px;padding:7px 10px;border-radius:6px;border-left:3px solid}
+.w.bad{background:var(--bad-soft);border-color:var(--bad)}
+.w.warn{background:var(--warn-soft);border-color:var(--warn)}
+.w.ok{background:transparent;border-color:var(--ok);color:var(--muted)}
+main .wrap.outwrap{display:block;padding-block:0 20px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tab{border:0;background:none;font:inherit;font-family:var(--f-display);font-size:16px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:6px 10px;border-bottom:3px solid transparent;cursor:pointer}
+.tab[aria-selected="true"]{color:var(--ink);border-color:var(--accent)}
+pre.txt{white-space:pre-wrap;font-family:var(--f-mono);font-size:13px;line-height:1.55;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:14px;margin:0;max-height:560px;overflow:auto}
+.scroll{overflow-x:auto}
+table.bom{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums;min-width:640px}
+table.bom th{text-align:left;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+table.bom td{padding:7px 10px;border-bottom:1px solid var(--line)}
+table.bom td.n{text-align:right;font-family:var(--f-mono);font-size:13px}
+table.bom tr.grp td{background:var(--field);font-weight:600}
+.pricegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto 104px;gap:8px;align-items:center;font-size:13.5px;padding:3px 0}
+.prow input{padding:5px 7px}
+.stamp{font-family:var(--f-mono);font-size:11px;color:var(--muted);white-space:nowrap}
+.stamp.old{color:var(--warn)}
+.eastern{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:22px;background:var(--field)}
+.eastern .head{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:12px}
+.eastern .head .meta{display:flex;flex-wrap:wrap;gap:10px}
+.eastern .head .meta label{width:150px}
+.eastern .cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:4px 28px}
+.sync{font-size:12.5px;color:var(--muted)}
+.sync b{color:var(--ok)}
+.prow.ph span::after{content:"placeholder";margin-left:6px;font-size:10.5px;letter-spacing:.05em;background:var(--warn-soft);color:var(--warn);padding:1px 5px;border-radius:3px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.note{font-size:12.5px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header class="top"><div class="wrap">
+  <div class="brandrow"><span class="logo"><img src="logo.png" alt="Coastal Canvas Products" width="316" height="52"></span><div class="brand">Canopy Estimator<small>Metal canopies</small></div></div>
+  <div class="jobname">
+    <input id="jobName" placeholder="Job name" aria-label="Job name">
+    <input id="jobNo" placeholder="Job #" aria-label="Job number" style="width:110px">
+    <button class="btn" id="newJob" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.4)">New job</button>
+  </div>
+</div></header>
+<div class="banner" id="phBanner"><div class="wrap"><b>Placeholder pricing.</b> Material prices are rough stand-ins until the Eastern Metal quote is entered under Prices &amp; rules. Labor, overhead, and markup math is live.</div></div>
+
+<main><div class="wrap">
+  <section class="panel" aria-label="Canopy details">
+    <div class="hd">
+      <div class="items" id="itemChips"></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn" id="addItem">+ Add canopy</button>
+        <button class="btn" id="dupItem">Duplicate</button>
+        <button class="btn danger" id="delItem">Remove</button>
+      </div>
+    </div>
+    <div class="bd" id="form"></div>
+  </section>
+
+  <aside class="side">
+    <section class="panel" aria-label="Price">
+      <div class="price"><div class="lbl">Selling price</div><div class="big" id="sell">$0</div><div class="sub" id="sellSub"></div></div>
+      <div class="mk">
+        <div class="mk-row"><span>Markup</span><b id="mkVal">1.50</b></div>
+        <input type="range" id="markup" min="1.05" max="1.95" step="0.05" value="1.5" aria-label="Markup">
+      </div>
+      <table class="sheet" id="sheet"></table>
+      <div class="warns" id="warns"></div>
+    </section>
+    <section class="panel">
+      <div class="hd"><h2>Job</h2></div>
+      <div class="bd"><div class="grid" id="jobForm"></div></div>
+    </section>
+  </aside>
+
+</div><div class="wrap outwrap">
+  <section class="panel outs">
+    <div class="hd">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-t="proposal" aria-selected="true">Proposal</button>
+        <button class="tab" role="tab" data-t="work">Work order</button>
+        <button class="tab" role="tab" data-t="bom">Cut list &amp; BOM</button>
+        <button class="tab" role="tab" data-t="hours">Hours</button>
+        <button class="tab" role="tab" data-t="prices">Prices &amp; rules</button>
+      </div>
+    </div>
+    <div class="bd" id="out"></div>
+  </section>
+</div></main>
+
+<script>
+/* ---------- defaults ---------- */
+const PROFILES = {
+  "4x6":  {label:'4 x 6 gutter',            part:'56-63-033', h:6,  type:'G Gutter'},
+  "4x8":  {label:'4 x 8 gutter (standard)', part:'56-63-039', h:8,  type:'G Gutter'},
+  "4x8C": {label:'4 x 8 C-channel gutter',  part:'56-63-047', h:8,  type:'C-Channel'},
+  "4x10": {label:'4 x 10 gutter',           part:'56-63-043', h:10, type:'G Gutter'},
+  "4x12": {label:'4 x 12 gutter',           part:'56-63-042', h:12, type:'G Gutter'}
+};
+const ADDONS = {
+  none:{label:'None'},
+  ind10:{label:'10" industrial channel fascia', part:'52-63-14715', h:10},
+  ind12:{label:'12" industrial channel fascia', part:'52-63-14284', h:12},
+  ang22:{label:'2 x 2 angle on top lip', part:'2x2 angle', h:2},
+  ang23:{label:'2 x 3 angle on top lip', part:'2x3 angle', h:3},
+  ang24:{label:'2 x 4 angle on top lip', part:'2x4 angle', h:4}
+};
+const ANCHORS = {
+  lag:'3/8" SS lag (wood frame)',
+  thru:'SS threaded rod thru-bolt',
+  wedge:'Wedge anchor (solid masonry)',
+  epoxy:'Hilti epoxy + threaded rod'
+};
+const COLS = ['COL 01-A 2x2x1/8','COL 02-A 2.5x2.5x1/8','COL 03-A 3x3x1/8','COL 04-A 3x3x1/4','COL 05-A 3.5x3.5x1/8','COL 06-A 3.5x3.5x1/4','COL 07-A 4x4x1/8','COL 08-A 4x4x1/4','COL 09-A 5x5x1/8','COL 10-A 5x5x1/4'];
+
+const DEFAULT_RULES = {
+  laborRate:40, crew:3, installCrewHrsPer100:4,
+  cornerWeld:1, cornerGrind:0.5, armHrs:1, colHrs:2,
+  panShopMin:10, panFieldMin:15, spliceWeld:0.5, waterjetMinPerPlate:10, platesPerSplice:2,
+  powderHrsPer100:2, bothSidesPer100:2, fastenerPcHrs:2, customMatchHrs:5,
+  hardwarePct:0.25, easternTax:0.07,
+  ohMat:0.85, ohLab:0.85, ohMach:0.60, ohOut:0.30,
+  rateWaterjet:150, rateLift:100, rateOven:80, rateBooth:10,
+  maxWidth:282, maxProjHanger:120, maxProjCant:48, spliceProj:84,
+  armSpacing:60, panDeduct:5, panWidth:8, stock:288, anchorOC:16,
+  anchorsHangerPlate:2, anchorsCantArm:4, anchorsColumn:4
+};
+/* placeholder prices: per 24' stick for extrusions, per ft for tube/rod/angle, each for parts */
+const DEFAULT_PRICES = {
+  "g_4x6":180, "g_4x8":260, "g_4x8C":395, "g_4x10":395, "g_4x12":385,
+  "a_ind10":420, "a_ind12":480, "a_ang22_ft":3, "a_ang23_ft":3.75, "a_ang24_ft":4.5,
+  "pan":135,
+  "pipe1_ft":6.5, "rod38_ft":1.25, "clevis":14, "tab":12, "saddle":9,
+  "plate_4":18, "plate_6":26, "plate_8":38,
+  "cant_ft":16.05, "cantPlate":45,
+  "splicePlate":35,
+  "anc_lag":1.6, "anc_thru":6.5, "anc_wedge":2.4, "anc_epoxy":9,
+};
+COLS.forEach((c,i)=>DEFAULT_PRICES['col_'+i]=[140,170,200,260,240,320,280,380,360,480][i]);
+const PRICE_LABELS = {
+  "g_4x6":"4 x 6 gutter (24' stick)","g_4x8":"4 x 8 gutter (24' stick)","g_4x8C":"4 x 8 C-channel (24' stick)","g_4x10":"4 x 10 gutter (24' stick)","g_4x12":"4 x 12 gutter (24' stick)",
+  "a_ind10":"10\" industrial fascia (24' stick)","a_ind12":"12\" industrial fascia (24' stick)","a_ang22_ft":"2 x 2 angle (per ft)","a_ang23_ft":"2 x 3 angle (per ft)","a_ang24_ft":"2 x 4 angle (per ft)",
+  "pan":"2 x 8 roof pan 56-63-046 (24' stick)",
+  "pipe1_ft":"1\" Sch 40 pipe (per ft)","rod38_ft":"3/8\" steel threaded rod (per ft)","clevis":"Clevis (each)","tab":"Hanger tab (each)","saddle":"Saddle bracket SB-CLIP (each)",
+  "plate_4":"Wall plate 4\" (each)","plate_6":"Wall plate 6\" (each)","plate_8":"Wall plate 8\" (each)",
+  "cant_ft":"Cantilever tube 3x3x1/4 19-61-340 (per ft)","cantPlate":"Cantilever mount plate 1/2\" (each)",
+  "splicePlate":"Splice plate 3/8\" alum (each)",
+  "anc_lag":"3/8\" SS lag (each)","anc_thru":"SS thru-bolt set (each)","anc_wedge":"Wedge anchor (each)","anc_epoxy":"Epoxy + rod (each)"
+};
+COLS.forEach((c,i)=>PRICE_LABELS['col_'+i]=c+' column set (each)');
+const RULE_LABELS = {
+  laborRate:"Labor rate $/hr (loaded)",crew:"Install crew size",installCrewHrsPer100:"Install crew hrs per 100 sq ft",
+  cornerWeld:"Corner cut & weld hrs",cornerGrind:"Corner grind & finish hrs",armHrs:"Arm cut & assemble hrs",colHrs:"Column fab hrs each",
+  panShopMin:"Pan install, shop (min)",panFieldMin:"Pan install, field (min)",spliceWeld:"Splice weld-in hrs",waterjetMinPerPlate:"Water jet min per splice plate",platesPerSplice:"Plates per splice",
+  powderHrsPer100:"Powder coat hrs per 100 sq ft",bothSidesPer100:"Both-sides adder hrs per 100 sq ft",fastenerPcHrs:"Fastener powder coat hrs per canopy",customMatchHrs:"Custom color match hrs",
+  hardwarePct:"Hardware & sealant (x materials)",easternTax:"Sales tax on Eastern material",
+  ohMat:"Materials overhead",ohLab:"Labor overhead",ohMach:"Machine overhead",ohOut:"Outsource overhead",
+  rateWaterjet:"Water jet $/hr",rateLift:"Lift truck $/hr",rateOven:"Powder oven $/hr",rateBooth:"Powder booth $/hr",
+  maxWidth:"Max width before splice (in)",maxProjHanger:"Max projection, hanger arm (in)",maxProjCant:"Max projection, cantilever (in)",spliceProj:"Projection needing splice (in)",
+  armSpacing:"Arm spacing (in)",panDeduct:"Pan deduct off projection (in)",panWidth:"Pan coverage width (in)",stock:"Stock length (in)",anchorOC:"Back gutter anchor spacing (in)",
+  anchorsHangerPlate:"Anchors per hanger arm plate",anchorsCantArm:"Anchors per cantilever arm",anchorsColumn:"Anchors per column base"
+};
+
+function newItem(over={}){return Object.assign({
+  qty:1, width:120, proj:60, profile:'4x8', type:'', addon:'none',
+  mount:'hanger', armOverride:'', plateH:36, plateSize:'6', plateShape:'Square',
+  cols:0, colSetup:3,
+  cutIn:0, cutEnd:0, spliceOverride:'',
+  colorName:'TBD from Standard', colorNo:'', bothSides:false, fastPC:false,
+  fieldPans:false, decor:[],
+  side:'front', facing:'', locDesc:'',
+  mountH:'In drawings', obstructions:'None', special:'', exterior:'Stucco', construction:'Wood frame', depth:'6"',
+  anchor:'lag', exposure:'Inland', notes:''
+},over)}
+function newJob(){return {name:'',no:'',markup:1.5,
+  items:[newItem(),newItem({width:144,side:'right side'})],
+  colorSource:'standard', powderCost:0, driveHrs:1, liftHrs:4,
+  permitBldg:'Not included', permitEnc:'Not included', sidewalk:'Not included', historic:'Not included',
+  costPermit:'', costEquip:'', costEng:'', costOther:''}}
+
+/* ---------- state ---------- */
+const store = {
+  get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+let RULES = Object.assign({},DEFAULT_RULES,store.get('ccp-canopy-rules')||{});
+let PRICES = Object.assign({},DEFAULT_PRICES,store.get('ccp-canopy-prices')||{});
+let STAMPS = store.get('ccp-canopy-stamps')||{};
+let META = Object.assign({quoteNo:'',quoteDate:''},store.get('ccp-canopy-meta')||{});
+const EASTERN_KEYS = Object.keys(DEFAULT_PRICES).filter(k=>/^(g_|a_|pan$)/.test(k)).concat(['saddle','cant_ft']);
+const EASTERN_SET = new Set(EASTERN_KEYS);
+let PB = null, pbTimer = null, pbWriting = Promise.resolve(), pbShared = false;
+const today = ()=>new Date().toISOString().slice(0,10);
+function savePricebook(){
+  store.set('ccp-canopy-prices',PRICES);store.set('ccp-canopy-rules',RULES);store.set('ccp-canopy-stamps',STAMPS);store.set('ccp-canopy-meta',META);
+  if(!PB) return;
+  clearTimeout(pbTimer);
+  pbTimer=setTimeout(()=>{const body={prices:{...PRICES},rules:{...RULES},stamps:{...STAMPS},meta:{...META},updatedAt:new Date().toISOString()};
+    pbWriting=pbWriting.then(()=>PB.set(body)).catch(()=>{setSync('Could not save to the shared price list. Changes are kept in this browser.')})},700);
+}
+function setSync(t){const el=document.getElementById('syncNote');if(el)el.innerHTML=t}
+function syncText(){return pbShared?'<b>Shared price list.</b> Changes save for everyone who uses this estimator.':'Saved in this browser only. Use Copy to move a price list to another computer.'}
+let JOB = store.get('ccp-canopy-job') || newJob();
+let cur = 0, tab = 'proposal';
+const save = ()=>{store.set('ccp-canopy-job',JOB)};
+
+/* ---------- helpers ---------- */
+const $ = s=>document.querySelector(s);
+const money = n=>'$'+(Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const money0 = n=>'$'+Math.round(n).toLocaleString('en-US');
+const num = v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const r2 = n=>Math.round(n*100)/100;
+const ftin = inches=>{const f=Math.floor(inches/12),i=r2(inches-f*12);return i?`${f}'-${i}"`:`${f}'`};
+const esc = s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* first-fit decreasing into stock lengths; pieces longer than stock are split */
+function packSticks(pieces,stock){
+  const segs=[];
+  pieces.forEach(p=>{let L=p.len;while(L>stock){segs.push({...p,len:stock,note:'spliced'});L-=stock}if(L>0)segs.push({...p,len:L})});
+  segs.sort((a,b)=>b.len-a.len);
+  const bins=[];
+  segs.forEach(s=>{const b=bins.find(b=>b.left>=s.len);if(b){b.left-=s.len;b.cuts.push(s)}else bins.push({left:stock-s.len,cuts:[s]})});
+  return bins;
+}
+
+/* ---------- calc ---------- */
+function calcItem(it){
+  const R=RULES,P=PRICES,W=num(it.width),Pj=num(it.proj),q=Math.max(1,Math.round(num(it.qty)));
+  const area=W*Pj/144;
+  const warn=[];
+  const prof=PROFILES[it.profile];
+  // splices
+  let autoSplice=Math.max(0,Math.ceil(W/R.maxWidth)-1)+(Pj>R.spliceProj?1:0);
+  const splices=it.spliceOverride!==''?Math.max(0,Math.round(num(it.spliceOverride))):autoSplice;
+  if(W>R.maxWidth) warn.push(['warn',`Width ${ftin(W)} is over the ${ftin(R.maxWidth)} max. ${autoSplice} splice(s) added.`]);
+  if(Pj>R.spliceProj) warn.push(['warn',`Projection over ${ftin(R.spliceProj)} needs a splice.`]);
+  if(it.mount==='hanger'&&Pj>R.maxProjHanger) warn.push(['bad',`Projection ${ftin(Pj)} is over the ${ftin(R.maxProjHanger)} hanger arm max.`]);
+  if(it.mount==='cant'&&Pj>R.maxProjCant) warn.push(['bad',`Projection ${ftin(Pj)} is over the ${ftin(R.maxProjCant)} cantilever max.`]);
+  if(it.mount==='post'&&!num(it.cols)) warn.push(['bad','Post mount selected with no columns.']);
+  // counts
+  const autoArms=it.mount==='post'?0:Math.max(2,Math.ceil(W/R.armSpacing));
+  const arms=it.mount==='post'?0:(it.armOverride!==''?Math.max(0,Math.round(num(it.armOverride))):autoArms);
+  const cols=it.mount==='post'?Math.max(0,Math.round(num(it.cols))):0;
+  const corners=4+4*num(it.cutIn)+2*num(it.cutEnd);
+  const addonCorners=it.addon==='none'?0:2; // cutouts are on the back, add-ons run front + 2 sides
+  const pans=Math.ceil(W/R.panWidth);
+  const panLen=Math.max(0,Pj-R.panDeduct);
+  const anchors=(Math.floor(W/R.anchorOC)+1)+arms*(it.mount==='cant'?R.anchorsCantArm:R.anchorsHangerPlate)+cols*R.anchorsColumn;
+  const armLen=it.mount==='hanger'?Math.sqrt(Pj*Pj+num(it.plateH)**2):(it.mount==='cant'?Pj:0);
+
+  // materials (per canopy)
+  const mat=[]; const addRaw=(grp,desc,qty,unit,price,part='')=>mat.push({grp,desc,qty,unit,price,ext:qty*price,part});
+  const tx=1+num(R.easternTax);
+  const addE=(grp,desc,qty,unit,price,part='')=>addRaw(grp,desc,qty,unit,r2(price*tx),part);
+  const add=addRaw;
+  // gutter pieces
+  const frontProf=it.profile, backProf=it.profile==='4x8C'?'4x8':it.profile;
+  const gp={}; const push=(k,len,name)=>{(gp[k]=gp[k]||[]).push({len,name})};
+  push(frontProf,W,'Front'); push(frontProf,Pj,'Side L'); push(frontProf,Pj,'Side R'); push(backProf,W,'Back');
+  const cutGroups=[];
+  Object.entries(gp).forEach(([k,pcs])=>{const bins=packSticks(pcs,R.stock);cutGroups.push({name:PROFILES[k].label,part:PROFILES[k].part,bins});
+    addE('Gutter',PROFILES[k].label,bins.length,"24' stick",P['g_'+k],PROFILES[k].part)});
+  if(it.addon==='ind10'||it.addon==='ind12'){
+    const bins=packSticks([{len:W,name:'Front'},{len:Pj,name:'Side L'},{len:Pj,name:'Side R'}],R.stock);
+    cutGroups.push({name:ADDONS[it.addon].label,part:ADDONS[it.addon].part,bins});
+    addE('Fascia add-on',ADDONS[it.addon].label,bins.length,"24' stick",P['a_'+it.addon],ADDONS[it.addon].part);
+  } else if(it.addon.startsWith('ang')){
+    addE('Fascia add-on',ADDONS[it.addon].label.replace(' on top lip','')+', 3 sides',r2((W+2*Pj)/12),'ft',P[`a_${it.addon}_ft`]);
+  }
+  const decor=(it.decor||[]).filter(d=>d.name||num(d.cost));
+  decor.forEach(d=>add('Decorative',`${d.name||'Decorative piece'}, 3 sides`,r2((W+2*Pj)/12),'ft',num(d.cost)));
+  // pans
+  const perStick=panLen>0?Math.floor(R.stock/panLen):0;
+  const panSticks=perStick?Math.ceil(pans/perStick):0;
+  addE('Roof pans',`2 x 8 pan, ${pans} @ ${ftin(panLen)} (${perStick}/stick)`,panSticks,"24' stick",P.pan,'56-63-046');
+  // arms
+  if(it.mount==='hanger'&&arms){
+    add('Hanger arms','1" Sch 40 pipe',r2(arms*armLen/12),'ft',P.pipe1_ft);
+    add('Hanger arms','3/8" steel threaded rod',r2(arms*(armLen+6)/12),'ft',P.rod38_ft);
+    add('Hanger arms','Clevis',arms*2,'ea',P.clevis);
+    add('Hanger arms','Hanger tab',arms,'ea',P.tab);
+    addE('Hanger arms','Saddle bracket SB-CLIP',arms,'ea',P.saddle);
+    add('Hanger arms',`Wall plate ${it.plateSize}" ${it.plateShape.toLowerCase()}`,arms,'ea',P['plate_'+it.plateSize]);
+  }
+  if(it.mount==='cant'&&arms){
+    addE('Cantilever arms','3 x 3 x 1/4 sq tube',r2(arms*armLen/12),'ft',P.cant_ft,'19-61-340');
+    add('Cantilever arms','Cantilever mount plate 1/2"',arms,'ea',P.cantPlate);
+  }
+  if(cols) add('Columns',COLS[it.colSetup]+' column set',cols,'ea',P['col_'+it.colSetup]);
+  if(splices) add('Splice',`Splice plate 3/8" alum, water jet`,splices*R.platesPerSplice,'ea',P.splicePlate);
+  add('Fasteners',ANCHORS[it.anchor],anchors,'ea',P['anc_'+it.anchor]);
+  const matBase=mat.reduce((s,m)=>s+m.ext,0);
+
+  // labor hours (per canopy)
+  const H={};
+  H['Corners cut & weld']=corners*R.cornerWeld;
+  H['Corners grind & finish']=corners*R.cornerGrind;
+  if(addonCorners) H['Add-on corners weld & grind']=addonCorners*(R.cornerWeld+R.cornerGrind);
+  if(decor.length) H['Decorative corners weld & grind']=decor.length*2*(R.cornerWeld+R.cornerGrind);
+  if(arms) H['Arms cut & assemble']=arms*R.armHrs;
+  if(cols) H['Columns fab']=cols*R.colHrs;
+  if(!it.fieldPans) H['Pans install (shop)']=pans*R.panShopMin/60;
+  if(splices) H['Splice weld-in']=splices*R.spliceWeld;
+  const powder=area/100*R.powderHrsPer100+(it.bothSides?area/100*R.bothSidesPer100:0)+(it.fastPC?R.fastenerPcHrs:0);
+  H['Powder coat (clean, prep, coat)']=powder;
+  const install=area/100*R.installCrewHrsPer100*R.crew;
+  H['Field install (man-hrs)']=install;
+  if(it.fieldPans) H['Pans install (field)']=pans*R.panFieldMin/60;
+  const hrs=Object.values(H).reduce((a,b)=>a+b,0);
+
+  const mach={waterjet:splices*R.platesPerSplice*R.waterjetMinPerPlate/60, oven:powder, booth:powder};
+  return {it,q,W,Pj,area,warn,decor,splices,arms,autoArms,cols,corners,addonCorners,pans,panLen,panSticks,perStick,anchors,armLen,mat,matBase,H,hrs,mach,cutGroups,prof};
+}
+
+function calcJob(){
+  const R=RULES;
+  const items=JOB.items.map(calcItem);
+  let matBase=0,labHrs=0,mWJ=0,mOven=0,mBooth=0,area=0;
+  items.forEach(c=>{matBase+=c.matBase*c.q;labHrs+=c.hrs*c.q;mWJ+=c.mach.waterjet*c.q;mOven+=c.mach.oven*c.q;mBooth+=c.mach.booth*c.q;area+=c.area*c.q});
+  const jobHrs={};
+  if(JOB.colorSource==='custom') jobHrs['Custom color match coordination']=R.customMatchHrs;
+  if(num(JOB.driveHrs)) jobHrs['Drive time (man-hrs)']=num(JOB.driveHrs)*R.crew;
+  labHrs+=Object.values(jobHrs).reduce((a,b)=>a+b,0);
+  const powderCost=JOB.colorSource==='standard'?0:num(JOB.powderCost);
+  const hardware=matBase*R.hardwarePct;
+  const materials=matBase+hardware+powderCost;
+  const labor=labHrs*R.laborRate;
+  const machLines=[['Water jet',mWJ,R.rateWaterjet],['Lift truck',num(JOB.liftHrs),R.rateLift],['Powder oven',mOven,R.rateOven],['Powder booth',mBooth,R.rateBooth]];
+  const machines=machLines.reduce((s,[,h,r])=>s+h*r,0);
+  const outsource=num(JOB.costPermit)+num(JOB.costEquip)+num(JOB.costEng)+num(JOB.costOther);
+  const sub=materials+labor+machines+outsource;
+  const oh={mat:materials*R.ohMat,lab:labor*R.ohLab,mach:machines*R.ohMach,out:outsource*R.ohOut};
+  const factory=sub+oh.mat+oh.lab+oh.mach+oh.out;
+  const sell=factory*num(JOB.markup);
+  return {items,matBase,hardware,powderCost,materials,labHrs,labor,machLines,machines,outsource,sub,oh,factory,sell,area,jobHrs};
+}
+
+/* ---------- forms ---------- */
+const opt=(o,v)=>Object.entries(o).map(([k,l])=>`<option value="${k}"${k==v?' selected':''}>${esc(typeof l==='string'?l:l.label)}</option>`).join('');
+const optA=(a,v)=>a.map(x=>`<option${x==v?' selected':''}>${esc(x)}</option>`).join('');
+function F(key,label,type='text',extra='',hint=''){
+  const v=JOB.items[cur][key];
+  return `<label class="f">${label}<input id="i_${key}" data-k="${key}" type="${type}" value="${esc(v)}" ${extra}>${hint?`<span class="hint">${hint}</span>`:''}</label>`;
+}
+function S(key,label,options,hint=''){
+  return `<label class="f">${label}<select id="i_${key}" data-k="${key}">${options}</select>${hint?`<span class="hint">${hint}</span>`:''}</label>`;
+}
+function C(key,label){const v=JOB.items[cur][key];return `<label class="f check"><input id="i_${key}" data-k="${key}" type="checkbox"${v?' checked':''}>${label}</label>`}
+
+function renderForm(){
+  const it=JOB.items[cur], c=calcItem(it), R=RULES;
+  $('#form').innerHTML=`
+  <fieldset><legend>Size &amp; profile</legend><div class="grid">
+    ${F('qty','Quantity','number','min="1" step="1"')}
+    ${F('width','Width (in)','number','min="1" step="0.25"',ftin(num(it.width))+' · max '+ftin(R.maxWidth)+' before splice')}
+    ${F('proj','Projection (in)','number','min="1" step="0.25"',ftin(num(it.proj)))}
+    ${S('profile','Gutter profile',opt(PROFILES,it.profile),it.profile==='4x8C'?'C-channel front and sides. Back gets standard 4 x 8.':PROFILES[it.profile].part)}
+    ${S('type','Type (proposal wording)',`<option value="">Auto: ${PROFILES[it.profile].type}</option>`+optA(['G Gutter','Reverse C','C-Channel','Industrial Channel'],it.type))}
+    ${S('addon','Fascia add-on',opt(ADDONS,it.addon),it.addon!=='none'?'Front and 2 sides only':'')}
+  </div></fieldset>
+  <fieldset><legend>Decorative pieces</legend>
+    <div style="display:flex;flex-direction:column;gap:8px">
+    ${(it.decor||[]).map((d,i)=>`<div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;align-items:end">
+      <label class="f">Piece<input id="d_${i}_name" data-dk="${i}:name" value="${esc(d.name)}" placeholder="Scalloped trim"></label>
+      <label class="f">Material $/ft<input id="d_${i}_cost" data-dk="${i}:cost" type="number" step="0.01" min="0" value="${esc(d.cost)}"></label>
+      <button class="btn danger" data-drm="${i}" aria-label="Remove piece">Remove</button></div>`).join('')}
+    <div><button class="btn" id="addDecor">+ Add decorative piece</button> <span class="note">Runs front and 2 sides. Adds 2 corners each at weld + grind time.</span></div>
+    </div>
+  </fieldset>
+  <fieldset><legend>Support</legend><div class="grid">
+    ${S('mount','Mount type',opt({hanger:'Hanger arm',cant:'Cantilever',post:'Post / column'},it.mount))}
+    ${it.mount!=='post'?F('armOverride','Arm count','number','min="0" step="1" placeholder="'+c.autoArms+'"','Auto '+c.autoArms+' at '+R.armSpacing+'" spacing. Enter count from drawings to override.'):''}
+    ${it.mount==='hanger'?F('plateH','Plate height above canopy (in)','number','min="0" step="1"','Arm length '+ftin(r2(c.armLen))):''}
+    ${it.mount!=='post'?S('plateSize','Wall plate size',optA(['4','6','8'],it.plateSize)):''}
+    ${it.mount!=='post'?S('plateShape','Wall plate shape',optA(['Square','Diamond','Round','Rectangle'],it.plateShape)):''}
+    ${it.mount==='cant'?`<div class="auto" style="align-self:end">Tube: 3 x 3 x 1/4 (19-61-340)</div>`:''}
+    ${it.mount==='post'?S('cols','Columns',optA([0,1,2,3,4,5,6,7,8],it.cols)):''}
+    ${it.mount==='post'?S('colSetup','Column setup',COLS.map((x,i)=>`<option value="${i}"${i==it.colSetup?' selected':''}>${x}</option>`).join('')):''}
+  </div></fieldset>
+  <fieldset><legend>Fabrication</legend><div class="grid">
+    ${F('cutIn','Cutouts (interior)','number','min="0" step="1"','+4 corners each')}
+    ${F('cutEnd','Cutouts (on an end)','number','min="0" step="1"','+2 corners each')}
+    ${F('spliceOverride','Splices','number','min="0" step="1" placeholder="'+(Math.max(0,Math.ceil(num(it.width)/R.maxWidth)-1)+(num(it.proj)>R.spliceProj?1:0))+'"','Auto from size. Enter to override.')}
+    <div class="auto wide">${c.corners} corners${c.addonCorners?` + ${c.addonCorners} add-on corners`:''} · ${c.pans} pans @ ${ftin(c.panLen)} · ${r2(c.area)} sq ft · ${c.anchors} anchors</div>
+    ${C('fieldPans','Pans installed in the field')}
+  </div></fieldset>
+  <fieldset><legend>Finish</legend><div class="grid">
+    ${F('colorName','Color name')}
+    ${F('colorNo','Color number')}
+    ${C('bothSides','Powder coat both sides of pans')}
+    ${C('fastPC','Powder coat fasteners')}
+  </div></fieldset>
+  <fieldset><legend>Location</legend><div class="grid">
+    ${F('side','Side of building','text','placeholder="front"')}
+    ${F('facing','Facing','text','placeholder="Broughton St"')}
+    <label class="f wide">Description (location, access)<textarea id="i_locDesc" data-k="locDesc">${esc(it.locDesc)}</textarea></label>
+  </div></fieldset>
+  <fieldset><legend>Site &amp; wall <span class="tag">Internal only</span></legend><div class="grid">
+    ${F('mountH','Mounting height')}
+    ${F('obstructions','Obstructions')}
+    ${F('special','Special equipment','text','placeholder="Lift or genies"')}
+    ${S('exterior','Wall exterior',optA(['Vinyl siding','Wood siding','Stucco','Brick','Other'],it.exterior))}
+    ${S('construction','Wall construction',optA(['Wood frame','Masonry','Steel frame','Other'],it.construction))}
+    ${F('depth','Wall depth')}
+    ${S('anchor','Anchor type',opt(ANCHORS,it.anchor),'Prices live under Prices & rules')}
+    ${S('exposure','Exposure',optA(['On the water','Near the water','Inland','High wind'],it.exposure))}
+    <label class="f wide">Design and fabrication notes<textarea id="i_notes" data-k="notes">${esc(it.notes)}</textarea></label>
+  </div></fieldset>`;
+}
+
+function renderJobForm(){
+  const j=JOB, inc=['Included','Not included'];
+  const s=(k,l,o)=>`<label class="f">${l}<select id="j_${k}" data-j="${k}">${o}</select></label>`;
+  const f=(k,l,ph='',hint='')=>`<label class="f">${l}<input id="j_${k}" data-j="${k}" type="number" step="0.01" min="0" value="${esc(j[k])}" placeholder="${ph}">${hint?`<span class="hint">${hint}</span>`:''}</label>`;
+  $('#jobForm').innerHTML=`
+    ${s('colorSource','Color source',opt({standard:'CCP standard',prismatic:'Prismatic stock color',custom:'Custom match'},j.colorSource))}
+    ${j.colorSource!=='standard'?f('powderCost','Powder cost $','0','Marked up with materials'):''}
+    ${f('driveHrs','Drive hrs (round trip)','0','x '+RULES.crew+' men')}
+    ${f('liftHrs','Lift truck hrs','0')}
+    ${s('permitBldg','Building permit',optA(inc,j.permitBldg))}
+    ${s('permitEnc','Encroachment permit',optA(inc,j.permitEnc))}
+    ${s('sidewalk','Sidewalk closure',optA(inc,j.sidewalk))}
+    ${s('historic','Historic approval',optA(inc,j.historic))}
+    ${f('costPermit','Permit cost $','estimator')}
+    ${f('costEquip','Equipment rental $','estimator')}
+    ${f('costEng','Engineering $','estimator')}
+    ${f('costOther','Other outsource $','estimator')}`;
+}
+
+function renderChips(){
+  $('#itemChips').innerHTML=JOB.items.map((it,i)=>`<button class="chip" data-i="${i}" aria-pressed="${i===cur}">${it.qty>1?it.qty+' × ':''}${ftin(num(it.width))} × ${ftin(num(it.proj))}</button>`).join('');
+}
+
+/* ---------- outputs ---------- */
+function proposalText(J){
+  return J.items.map((c,idx)=>{
+    const it=c.it, q=c.q, type=it.type||PROFILES[it.profile].type, h=PROFILES[it.profile].h;
+    const addParts=[]; if(it.addon!=='none') addParts.push(ADDONS[it.addon].label); c.decor.forEach(d=>addParts.push(d.name||'Decorative piece'));
+    const add=addParts.length?addParts.join(', '):'None';
+    let support='';
+    if(it.mount==='hanger') support=`Hanger arm: Aluminum w/steel Threaded Rod\nPlate height above canopy: ${it.plateH}"\nWall Plate: (${it.plateSize}") (${it.plateShape})`;
+    if(it.mount==='cant') support=`Support: Aluminum cantilever arms (${c.arms})\nWall Plate: (${it.plateSize}") (${it.plateShape})`;
+    if(it.mount==='post') support=`Support: Aluminum post mount, ${c.cols} column${c.cols===1?'':'s'}`;
+    const color=[it.colorName,it.colorNo].filter(Boolean).join(' ');
+    const loc=`(${it.side||'___'} side of building${it.facing?`, facing ${it.facing}`:''})`;
+    return `${q} New (${h}" ${type}) Metal Canop${q>1?'ies':'y'} with the following description:
+Size: Width: ${it.width}" Projection: ${it.proj}"
+Gutter Profile: (${h}")  Add-on: (${add})
+${support}
+Powder Coated: Color: ${color||'TBD'}
+Building Permit: ${JOB.permitBldg} / Encroachment Permit: ${JOB.permitEnc} / Sidewalk Closure: ${JOB.sidewalk} / Historic Approval: ${JOB.historic}
+Location: ${loc}${it.locDesc?`  Description: ${it.locDesc}`:''}
+Installation: All of the necessary labor, tools, and safety equipment to perform the Installation of the above product during normal business hours.
+The General Contractor is responsible for supplying and installing blocking if required.`;
+  }).join('\n\n');
+}
+function workText(J){
+  const head=`JOB: ${JOB.name||'(no name)'}${JOB.no?'  #'+JOB.no:''}\nColor source: ${{standard:'CCP standard',prismatic:'Prismatic stock',custom:'Custom match'}[JOB.colorSource]}\n`;
+  return head+'\n'+J.items.map((c,i)=>{
+    const it=c.it;
+    return `CANOPY ${i+1}  (qty ${c.q})  ${it.width}" W x ${it.proj}" P  ${r2(c.area)} sq ft each
+  Gutter: ${PROFILES[it.profile].label} ${PROFILES[it.profile].part}${it.profile==='4x8C'?' (front + sides); back 4 x 8 56-63-039':''}
+  Add-on: ${it.addon==='none'?'None':ADDONS[it.addon].label+' (3 sides)'}${c.decor.length?`\n  Decorative: ${c.decor.map(d=>(d.name||'Decorative piece')+' (3 sides, 2 corners)').join('; ')}`:''}
+  Mount: ${{hanger:'Hanger arm',cant:'Cantilever',post:'Post / column'}[it.mount]}${c.arms?`, ${c.arms} arms`:''}${c.cols?`, ${c.cols} x ${COLS[it.colSetup]}`:''}${it.mount==='hanger'?`, plate ${it.plateH}" above, arm ${ftin(r2(c.armLen))}`:''}
+  Corners: ${c.corners}${c.addonCorners?` + ${c.addonCorners} add-on`:''}   Cutouts: ${it.cutIn} interior, ${it.cutEnd} end   Splices: ${c.splices}
+  Pans: ${c.pans} @ ${ftin(c.panLen)} (${c.panSticks} sticks), installed in ${it.fieldPans?'FIELD':'SHOP'}
+  Powder: ${[it.colorName,it.colorNo].filter(Boolean).join(' ')||'TBD'}; both sides: ${it.bothSides?'yes':'no'}; powder-coat fasteners: ${it.fastPC?'yes':'no'}
+  Mounting height: ${it.mountH}
+  Obstructions: ${it.obstructions}
+  Special equipment: ${it.special||'None'}
+  Wall: ${it.exterior} over ${it.construction}, depth ${it.depth}
+  Anchors: ${c.anchors} x ${ANCHORS[it.anchor]} (back gutter ${RULES.anchorOC}" o.c.)
+  Exposure: ${it.exposure}
+  Location: ${it.side} side${it.facing?', facing '+it.facing:''}${it.locDesc?'. '+it.locDesc:''}
+  Notes: ${it.notes||'None'}`;
+  }).join('\n\n');
+}
+function bomHTML(J){
+  let rows='';
+  J.items.forEach((c,i)=>{
+    rows+=`<tr class="grp"><td colspan="5">Canopy ${i+1} · qty ${c.q} · ${ftin(c.W)} × ${ftin(c.Pj)}</td></tr>`;
+    c.mat.forEach(m=>rows+=`<tr><td>${esc(m.grp)}</td><td>${esc(m.desc)}${m.part?` <span class="note">${esc(m.part)}</span>`:''}</td><td class="n">${r2(m.qty*c.q)} ${m.unit}</td><td class="n">${money(m.price)}</td><td class="n">${money(m.ext*c.q)}</td></tr>`);
+  });
+  rows+=`<tr class="grp"><td colspan="4">Hardware &amp; sealant (${RULES.hardwarePct} x materials)</td><td class="n">${money(J.hardware)}</td></tr>`;
+  if(J.powderCost) rows+=`<tr class="grp"><td colspan="4">Powder</td><td class="n">${money(J.powderCost)}</td></tr>`;
+  let cuts='';
+  J.items.forEach((c,i)=>c.cutGroups.forEach(g=>{
+    cuts+=`<tr class="grp"><td colspan="3">Canopy ${i+1} · ${esc(g.name)} ${esc(g.part)} · ${g.bins.length} stick${g.bins.length>1?'s':''} per canopy</td></tr>`;
+    g.bins.forEach((b,k)=>cuts+=`<tr><td>Stick ${k+1}</td><td>${b.cuts.map(x=>`${x.name} ${ftin(r2(x.len))}${x.note?' ('+x.note+')':''}`).join(' · ')}</td><td class="n">drop ${ftin(r2(b.left))}</td></tr>`);
+  }));
+  return `<h3>Materials</h3><div class="scroll"><table class="bom"><thead><tr><th>Group</th><th>Item</th><th>Qty</th><th>Unit $</th><th>Ext</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <h3 style="margin-top:22px">Gutter cut list</h3><div class="scroll"><table class="bom"><thead><tr><th>Stick</th><th>Cuts</th><th>Drop</th></tr></thead><tbody>${cuts}</tbody></table></div>`;
+}
+function hoursHTML(J){
+  let rows='';
+  J.items.forEach((c,i)=>{
+    rows+=`<tr class="grp"><td>Canopy ${i+1} · qty ${c.q}</td><td class="n">each</td><td class="n">total</td></tr>`;
+    Object.entries(c.H).forEach(([k,v])=>rows+=`<tr><td>${k}</td><td class="n">${r2(v)}</td><td class="n">${r2(v*c.q)}</td></tr>`);
+  });
+  if(Object.keys(J.jobHrs).length){rows+=`<tr class="grp"><td colspan="3">Job</td></tr>`;Object.entries(J.jobHrs).forEach(([k,v])=>rows+=`<tr><td>${k}</td><td></td><td class="n">${r2(v)}</td></tr>`)}
+  rows+=`<tr class="grp"><td>Total labor hours</td><td></td><td class="n">${r2(J.labHrs)}</td></tr>`;
+  let mrows=J.machLines.map(([n,h,r])=>`<tr><td>${n}</td><td class="n">${r2(h)} hr</td><td class="n">${money(r)}</td><td class="n">${money(h*r)}</td></tr>`).join('');
+  return `<div class="scroll"><table class="bom" style="min-width:420px"><thead><tr><th>Labor</th><th>Hrs</th><th>Hrs</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <h3 style="margin-top:22px">Machines (enter in Square)</h3><div class="scroll"><table class="bom" style="min-width:420px"><thead><tr><th>Machine</th><th>Time</th><th>Rate</th><th>Cost</th></tr></thead><tbody>${mrows}</tbody></table></div>`;
+}
+function pricesHTML(){
+  const age=k=>{const d=STAMPS[k];if(!d)return '';const days=Math.floor((Date.now()-new Date(d+'T12:00:00'))/864e5);return days>45?' old':''};
+  const pr=k=>`<div class="prow${!STAMPS[k]&&PRICES[k]===DEFAULT_PRICES[k]?' ph':''}"><span>${esc(PRICE_LABELS[k])}</span><span class="stamp${age(k)}" id="s_${k}">${STAMPS[k]||''}</span><input id="p_${k}" type="number" step="0.01" min="0" data-p="${k}" value="${PRICES[k]}" aria-label="${esc(PRICE_LABELS[k])}"></div>`;
+  const rl=k=>`<div class="prow"><span>${esc(RULE_LABELS[k])}</span><span></span><input id="r_${k}" type="number" step="0.01" data-r="${k}" value="${RULES[k]}" aria-label="${esc(RULE_LABELS[k])}"></div>`;
+  const grp=(t,keys,fn)=>`<div><h3>${t}</h3>${keys.map(fn).join('')}</div>`;
+  const pk=Object.keys(DEFAULT_PRICES);
+  const half=Math.ceil(EASTERN_KEYS.length/2);
+  return `<div class="eastern">
+    <div class="head">
+      <div><h3 style="margin:0 0 4px">Eastern Metal Supply</h3><div class="note">Enter prices before tax, as quoted. ${Math.round(num(RULES.easternTax)*1000)/10}% sales tax is added in the estimate. The date stamps itself. Dates older than 45 days turn amber.</div></div>
+      <div class="meta">
+        <label class="f">Quote #<input id="m_quoteNo" data-m="quoteNo" value="${esc(META.quoteNo)}"></label>
+        <label class="f">Quote date<input id="m_quoteDate" data-m="quoteDate" type="date" value="${esc(META.quoteDate)}"></label>
+        <button class="btn" id="confirmEastern" style="align-self:end">Prices unchanged, stamp today</button>
+      </div>
+    </div>
+    <div class="cols"><div>${EASTERN_KEYS.slice(0,half).map(pr).join('')}</div><div>${EASTERN_KEYS.slice(half).map(pr).join('')}</div></div>
+  </div>
+  <div class="bar"><button class="btn primary" id="easternReq">Copy Eastern price request</button><button class="btn" id="copyPrices">Copy price list</button><button class="btn" id="pastePrices">Load price list…</button><button class="btn danger" id="resetPrices">Reset to defaults</button><span class="sync" id="syncNote">${syncText()}</span></div>
+  <textarea id="priceIO" hidden placeholder="Paste a copied price list here, then press Load again"></textarea>
+  <div class="pricegrid">
+    ${grp('Splice & anchors',['splicePlate','anc_lag','anc_thru','anc_wedge','anc_epoxy'],pr)}
+    ${grp('Arms',['pipe1_ft','rod38_ft','clevis','tab','plate_4','plate_6','plate_8','cantPlate'],pr)}
+    ${grp('Columns',pk.filter(k=>k.startsWith('col_')),pr)}
+    ${grp('Labor',['laborRate','crew','installCrewHrsPer100','cornerWeld','cornerGrind','armHrs','colHrs','panShopMin','panFieldMin','spliceWeld','powderHrsPer100','bothSidesPer100','fastenerPcHrs','customMatchHrs'],rl)}
+    ${grp('Overhead & machines',['hardwarePct','easternTax','ohMat','ohLab','ohMach','ohOut','rateWaterjet','rateLift','rateOven','rateBooth','waterjetMinPerPlate','platesPerSplice'],rl)}
+    ${grp('Limits & layout',['maxWidth','maxProjHanger','maxProjCant','spliceProj','armSpacing','panDeduct','panWidth','stock','anchorOC','anchorsHangerPlate','anchorsCantArm','anchorsColumn'],rl)}
+  </div>`;
+}
+
+function easternRequest(){
+  const PART={g_4x6:PROFILES['4x6'].part,g_4x8:PROFILES['4x8'].part,g_4x8C:PROFILES['4x8C'].part,g_4x10:PROFILES['4x10'].part,g_4x12:PROFILES['4x12'].part,a_ind10:ADDONS.ind10.part,a_ind12:ADDONS.ind12.part,pan:'56-63-046',saddle:'SB-CLIP',cant_ft:'19-61-340'};
+  const L=['Hi,','','Please send updated pricing on the items below. Same material and stock lengths as our last quote'+(META.quoteNo?' (#'+META.quoteNo+(META.quoteDate?', '+META.quoteDate:'')+')':'')+'. Before tax, please.','','Part #        Description                                   Last price'];
+  L.push('','METAL CANOPIES');
+  EASTERN_KEYS.forEach(k=>{const p=PRICES[k],ph=!STAMPS[k]&&p===DEFAULT_PRICES[k];L.push(`${(PART[k]||'-').padEnd(14)}${String(PRICE_LABELS[k]).padEnd(46)}${ph?'need price':'$'+num(p).toFixed(2)}`)});
+  L.push('','Thank you,','Andrew Barber','Coastal Canvas Products','912-236-2417');
+  return L.join('\n');
+}
+function renderOut(J){
+  const o=$('#out');
+  if(tab==='proposal') o.innerHTML=`<div class="bar"><button class="btn primary" data-copy="p">Copy proposal text</button><span class="note">Paste into the Square description. Internal fields are left off.</span></div><pre class="txt" id="txt_p">${esc(proposalText(J))}</pre>`;
+  if(tab==='work') o.innerHTML=`<div class="bar"><button class="btn primary" data-copy="w">Copy work order</button><span class="note">For the scope of work, work order, and estimate. Not for the proposal.</span></div><pre class="txt" id="txt_w">${esc(workText(J))}</pre>`;
+  if(tab==='bom') o.innerHTML=bomHTML(J);
+  if(tab==='hours') o.innerHTML=hoursHTML(J);
+  if(tab==='prices'&&!o.querySelector('#p_pan')) o.innerHTML=pricesHTML();
+}
+
+function renderSide(J){
+  $('#sell').textContent=money0(J.sell);
+  $('#sellSub').textContent=`${r2(J.area)} sq ft · ${J.area?money(J.sell/J.area):'$0'}/sq ft · factory ${money0(J.factory)}`;
+  $('#mkVal').textContent=num(JOB.markup).toFixed(2);
+  $('#markup').value=JOB.markup;
+  const R=RULES;
+  $('#sheet').innerHTML=`
+    <tr class="sec"><td>Costs</td><td></td></tr>
+    <tr><td>Materials</td><td>${money(J.materials)}</td></tr>
+    <tr><td>Labor (${r2(J.labHrs)} hrs)</td><td>${money(J.labor)}</td></tr>
+    <tr><td>Machines</td><td>${money(J.machines)}</td></tr>
+    <tr><td>Outsource</td><td>${money(J.outsource)}</td></tr>
+    <tr class="tot"><td>Subtotal</td><td>${money(J.sub)}</td></tr>
+    <tr class="sec"><td>Overhead</td><td></td></tr>
+    <tr><td>Materials × ${R.ohMat}</td><td>${money(J.oh.mat)}</td></tr>
+    <tr><td>Labor × ${R.ohLab}</td><td>${money(J.oh.lab)}</td></tr>
+    <tr><td>Machines × ${R.ohMach}</td><td>${money(J.oh.mach)}</td></tr>
+    <tr><td>Outsource × ${R.ohOut}</td><td>${money(J.oh.out)}</td></tr>
+    <tr class="grand"><td>Total factory cost</td><td>${money(J.factory)}</td></tr>
+    <tr><td>× Markup ${num(JOB.markup).toFixed(2)}</td><td>${money(J.sell)}</td></tr>`;
+  const w=[];
+  J.items.forEach((c,i)=>c.warn.forEach(([k,t])=>w.push(`<div class="w ${k}"><b>Canopy ${i+1}:</b> ${esc(t)}</div>`)));
+  if(!num(JOB.costPermit)&&JOB.permitBldg==='Included') w.push(`<div class="w warn">Building permit is included but has no cost entered.</div>`);
+  if(!w.length) w.push(`<div class="w ok">Within size limits.</div>`);
+  $('#warns').innerHTML=w.join('');
+  const anyPh=EASTERN_KEYS.some(k=>!STAMPS[k]&&PRICES[k]===DEFAULT_PRICES[k]);
+  $('#phBanner').hidden=!anyPh;
+}
+
+function render(full=true){
+  if(cur>=JOB.items.length) cur=JOB.items.length-1;
+  $('#jobName').value=JOB.name; $('#jobNo').value=JOB.no;
+  if(full){renderChips();renderForm();renderJobForm()}
+  const J=calcJob();
+  renderSide(J); renderOut(J);
+  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.t===tab));
+}
+
+/* ---------- events ---------- */
+const NUMK=new Set(['qty','width','proj','plateH','cutIn','cutEnd','cols','colSetup']);
+document.addEventListener('input',e=>{
+  const el=e.target;
+  if(el.dataset.k){const it=JOB.items[cur];it[el.dataset.k]=el.type==='checkbox'?el.checked:el.value;save();
+    const structural=['mount','profile','addon','cols'].includes(el.dataset.k);
+    if(structural||el.tagName==='SELECT'||el.type==='checkbox'){render(true);const n=document.getElementById(el.id);if(n)n.focus()}
+    else{renderChips();const J=calcJob();renderSide(J);renderOut(J);const a=$('#form .auto');if(a){const c=calcItem(it);a.textContent=`${c.corners} corners${c.addonCorners?` + ${c.addonCorners} add-on corners`:''} · ${c.pans} pans @ ${ftin(c.panLen)} · ${r2(c.area)} sq ft · ${c.anchors} anchors`}}
+    return}
+  if(el.dataset.dk){const [i,f]=el.dataset.dk.split(':');JOB.items[cur].decor[+i][f]=el.value;save();const J=calcJob();renderSide(J);renderOut(J);return}
+  if(el.dataset.j){JOB[el.dataset.j]=el.value;save();if(el.tagName==='SELECT'){renderJobForm();const n=document.getElementById(el.id);if(n)n.focus()}const J=calcJob();renderSide(J);renderOut(J);return}
+  if(el.dataset.p){const k=el.dataset.p;PRICES[k]=num(el.value);STAMPS[k]=today();savePricebook();el.closest('.prow').classList.remove('ph');const st=document.getElementById('s_'+k);if(st){st.textContent=STAMPS[k];st.classList.remove('old')}const J=calcJob();renderSide(J);return}
+  if(el.dataset.r){RULES[el.dataset.r]=num(el.value);savePricebook();const J=calcJob();renderSide(J);return}
+  if(el.dataset.m){META[el.dataset.m]=el.value;savePricebook();return}
+  if(el.id==='markup'){JOB.markup=num(el.value);save();const J=calcJob();renderSide(J);return}
+  if(el.id==='jobName'){JOB.name=el.value;save();return}
+  if(el.id==='jobNo'){JOB.no=el.value;save();return}
+});
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.i!==undefined){cur=+b.dataset.i;render();return}
+  if(b.dataset.t){tab=b.dataset.t;render(false);return}
+  if(b.id==='addDecor'){const it=JOB.items[cur];(it.decor=it.decor||[]).push({name:'',cost:''});save();render();const n=document.getElementById(`d_${it.decor.length-1}_name`);if(n)n.focus();return}
+  if(b.dataset.drm!==undefined){JOB.items[cur].decor.splice(+b.dataset.drm,1);save();render();return}
+  if(b.id==='addItem'){JOB.items.push(newItem());cur=JOB.items.length-1;save();render();return}
+  if(b.id==='dupItem'){JOB.items.push(JSON.parse(JSON.stringify(JOB.items[cur])));cur=JOB.items.length-1;save();render();return}
+  if(b.id==='delItem'){if(JOB.items.length>1){JOB.items.splice(cur,1);cur=Math.max(0,cur-1);save();render()}return}
+  if(b.id==='newJob'){if(b.dataset.arm){JOB=newJob();JOB.items=[newItem()];cur=0;save();render();b.textContent='New job';delete b.dataset.arm}else{b.dataset.arm=1;b.textContent='Tap again to clear';setTimeout(()=>{b.textContent='New job';delete b.dataset.arm},3000)}return}
+  if(b.dataset.copy){const t=document.getElementById('txt_'+b.dataset.copy).textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(err){const r=document.createRange();r.selectNodeContents(document.getElementById('txt_'+b.dataset.copy));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected. Press Ctrl+C'}setTimeout(()=>b.textContent=b.dataset.copy==='p'?'Copy proposal text':'Copy work order',2000);return}
+  if(b.id==='confirmEastern'){const d=today();EASTERN_KEYS.forEach(k=>STAMPS[k]=d);META.quoteDate=META.quoteDate||d;savePricebook();$('#out').innerHTML='';render(false);return}
+  if(b.id==='easternReq'){const t=easternRequest(),io=$('#priceIO');try{await navigator.clipboard.writeText(t);b.textContent='Copied. Paste into your email'}catch(err){b.textContent='Selected below. Press Ctrl+C'}io.hidden=false;io.value=t;io.select();setTimeout(()=>b.textContent='Copy Eastern price request',2500);return}
+  if(b.id==='copyPrices'){const t=JSON.stringify({prices:PRICES,rules:RULES,stamps:STAMPS,meta:META});try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(err){const io=$('#priceIO');io.hidden=false;io.value=t;io.select();b.textContent='Selected below'}setTimeout(()=>b.textContent='Copy price list',2000);return}
+  if(b.id==='pastePrices'){const io=$('#priceIO');if(io.hidden||!io.value.trim()){io.hidden=false;io.value='';io.focus();return}try{const d=JSON.parse(io.value);if(d.prices)PRICES=Object.assign({},DEFAULT_PRICES,d.prices);if(d.rules)RULES=Object.assign({},DEFAULT_RULES,d.rules);if(d.stamps)STAMPS=d.stamps;if(d.meta)META=Object.assign(META,d.meta);savePricebook();$('#out').innerHTML='';render()}catch(err){io.value='That text is not a copied price list. Copy it again from the other computer.'}return}
+  if(b.id==='resetPrices'){if(b.dataset.arm){PRICES={...DEFAULT_PRICES};RULES={...DEFAULT_RULES};STAMPS={};META={quoteNo:'',quoteDate:''};savePricebook();$('#out').innerHTML='';render()}else{b.dataset.arm=1;b.textContent='Tap again to reset';setTimeout(()=>{b.textContent='Reset to defaults';delete b.dataset.arm},3000)}return}
+});
+render();
+/* shared price book */
+(async()=>{
+  const db = window.claude && window.claude.use ? await window.claude.use('db') : null;
+  if(!db) return;
+  PB = db.doc('settings/pricebook');
+  PB.onSnapshot(snap=>{
+    pbShared=true;
+    if(!snap.exists){ if(!snap.metadata.fromCache) savePricebook(); setSync(syncText()); return }
+    if(snap.metadata.hasPendingWrites) return;
+    const d=snap.data()||{};
+    PRICES=Object.assign({},DEFAULT_PRICES,d.prices||{});RULES=Object.assign({},DEFAULT_RULES,d.rules||{});
+    STAMPS=Object.assign({},d.stamps||{});META=Object.assign({quoteNo:'',quoteDate:''},d.meta||{});
+    store.set('ccp-canopy-prices',PRICES);store.set('ccp-canopy-rules',RULES);store.set('ccp-canopy-stamps',STAMPS);store.set('ccp-canopy-meta',META);
+    const a=document.activeElement, typing=a&&(a.dataset.p||a.dataset.r||a.dataset.m);
+    if(tab==='prices'&&!typing) $('#out').innerHTML='';
+    render(false); if(!typing) setSync(syncText());
+  },()=>{pbShared=false;setSync('Shared price list is not available right now. Changes are kept in this browser.')});
+})();
+</script>
+
+</body></html>
