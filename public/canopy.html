@@ -149,8 +149,8 @@ table.bom tr.grp td{background:var(--field);font-weight:600}
     <section class="panel" aria-label="Price">
       <div class="price"><div class="lbl">Selling price</div><div class="big" id="sell">$0</div><div class="sub" id="sellSub"></div></div>
       <div class="mk">
-        <div class="mk-row"><span>Markup</span><b id="mkVal">1.50</b></div>
-        <input type="range" id="markup" min="1.05" max="1.95" step="0.05" value="1.5" aria-label="Markup">
+        <div class="mk-row"><span>Margin</span><b id="mkVal">33%</b></div>
+        <input type="range" id="markup" min="0" max="75" step="1" value="33" aria-label="Margin">
       </div>
       <table class="sheet" id="sheet"></table>
       <div class="warns" id="warns"></div>
@@ -260,7 +260,7 @@ function newItem(over={}){return Object.assign({
   mountH:'', obstructions:'', special:'', exterior:'Stucco', construction:'Wood frame', depth:'',
   anchor:'lag', exposure:'Inland', notes:''
 },over)}
-function newJob(){return {name:'',no:'',markup:1.5,
+function newJob(){return {name:'',no:'',margin:33,
   items:[newItem()],
   colorSource:'standard', powderCost:0, driveHrs:1, liftHrs:0,
   permitBldg:'Not included', permitEnc:'Not included', sidewalk:'Not included', historic:'Not included',
@@ -293,6 +293,7 @@ function syncText(){return pbShared?'<b>Shared price list.</b> Changes save for 
 const isExample=j=>j&&!j.name&&!j.no&&Array.isArray(j.items)&&j.items.length&&j.items.every(it=>it.colorName==='TBD from Standard'&&!it.colorNo&&!it.facing&&!it.locDesc&&!it.notes);
 let JOB = store.get('ccp-canopy-job') || newJob();
 if(isExample(JOB)){JOB=newJob();store.set('ccp-canopy-job',JOB);}
+if(JOB.margin===undefined||JOB.margin===null){JOB.margin=parseFloat(JOB.markup)>1?Math.round((1-1/parseFloat(JOB.markup))*100):33;delete JOB.markup;}
 let cur = 0, tab = 'proposal';
 const save = ()=>{store.set('ccp-canopy-job',JOB)};
 
@@ -422,7 +423,8 @@ function calcJob(){
   const sub=materials+labor+machines+outsource;
   const oh={mat:materials*R.ohMat,lab:labor*R.ohLab,mach:0,out:outsource*R.ohOut};
   const factory=sub+oh.mat+oh.lab+oh.mach+oh.out;
-  const sell=factory*num(JOB.markup);
+  const mg=Math.min(90,Math.max(0,num(JOB.margin)))/100;
+  const sell=factory/(1-mg);
   return {items,matBase,hardware,powderCost,materials,labHrs,labor,machLines,machines,outsource,sub,oh,factory,sell,area,jobHrs};
 }
 
@@ -648,8 +650,8 @@ function renderSide(J){
   $('#sell').textContent=money0(J.sell);
   if(!J.area){$('#sell').textContent='Enter a size';$('#sellSub').textContent='Width and projection on each canopy';}else
   $('#sellSub').textContent=`${r2(J.area)} sq ft · ${J.area?money(J.sell/J.area):'$0'}/sq ft · factory ${money0(J.factory)}`;
-  $('#mkVal').textContent=num(JOB.markup).toFixed(2);
-  $('#markup').value=JOB.markup;
+  $('#mkVal').textContent=Math.round(num(JOB.margin))+'%';
+  $('#markup').value=JOB.margin;
   const R=RULES;
   $('#sheet').innerHTML=`
     <tr class="sec"><td>Costs</td><td></td></tr>
@@ -663,7 +665,8 @@ function renderSide(J){
     <tr><td>Labor × ${R.ohLab}</td><td>${money(J.oh.lab)}</td></tr>
     <tr><td>Outsource × ${R.ohOut}</td><td>${money(J.oh.out)}</td></tr>
     <tr class="grand"><td>Total factory cost</td><td>${money(J.factory)}</td></tr>
-    <tr><td>× Markup ${num(JOB.markup).toFixed(2)}</td><td>${money(J.sell)}</td></tr>`;
+    <tr><td>Margin ${Math.round(num(JOB.margin))}%</td><td>${money(J.sell-J.factory)}</td></tr>
+    <tr class="tot"><td>Selling price</td><td>${money(J.sell)}</td></tr>`;
   const w=[];
   J.items.forEach((c,i)=>c.warn.forEach(([k,t])=>w.push(`<div class="w ${k}"><b>Canopy ${i+1}:</b> ${esc(t)}</div>`)));
   if(!num(JOB.costPermit)&&JOB.permitBldg==='Included') w.push(`<div class="w warn">Building permit is included but has no cost entered.</div>`);
@@ -696,7 +699,7 @@ document.addEventListener('input',e=>{
   if(el.dataset.p){const k=el.dataset.p;PRICES[k]=num(el.value);STAMPS[k]=today();savePricebook();el.closest('.prow').classList.remove('ph');const st=document.getElementById('s_'+k);if(st){st.textContent=STAMPS[k];st.classList.remove('old')}const J=calcJob();renderSide(J);return}
   if(el.dataset.r){RULES[el.dataset.r]=num(el.value);savePricebook();const J=calcJob();renderSide(J);return}
   if(el.dataset.m){META[el.dataset.m]=el.value;savePricebook();return}
-  if(el.id==='markup'){JOB.markup=num(el.value);save();const J=calcJob();renderSide(J);return}
+  if(el.id==='markup'){JOB.margin=num(el.value);save();const J=calcJob();renderSide(J);return}
   if(el.id==='jobName'){JOB.name=el.value;save();return}
   if(el.id==='jobNo'){JOB.no=el.value;save();return}
 });
