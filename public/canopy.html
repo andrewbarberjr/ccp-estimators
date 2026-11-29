@@ -250,18 +250,18 @@ const RULE_LABELS = {
 };
 
 function newItem(over={}){return Object.assign({
-  qty:1, width:120, proj:60, profile:'4x8', type:'', addon:'none',
+  qty:1, width:'', proj:'', profile:'4x8', type:'', addon:'none',
   mount:'hanger', armOverride:'', plateH:36, plateSize:'6', plateShape:'Square',
   cols:0, colSetup:3,
   cutIn:0, cutEnd:0, spliceOverride:'',
-  colorName:'TBD from Standard', colorNo:'', bothSides:false, fastPC:false,
+  colorName:'', colorNo:'', bothSides:false, fastPC:false,
   fieldPans:false, decor:[],
-  side:'front', facing:'', locDesc:'',
-  mountH:'In drawings', obstructions:'None', special:'', exterior:'Stucco', construction:'Wood frame', depth:'6"',
+  side:'', facing:'', locDesc:'',
+  mountH:'', obstructions:'', special:'', exterior:'Stucco', construction:'Wood frame', depth:'',
   anchor:'lag', exposure:'Inland', notes:''
 },over)}
 function newJob(){return {name:'',no:'',markup:1.5,
-  items:[newItem(),newItem({width:144,side:'right side'})],
+  items:[newItem()],
   colorSource:'standard', powderCost:0, driveHrs:1, liftHrs:4,
   permitBldg:'Not included', permitEnc:'Not included', sidewalk:'Not included', historic:'Not included',
   costPermit:'', costEquip:'', costEng:'', costOther:''}}
@@ -404,7 +404,7 @@ function calcJob(){
   const R=RULES;
   const items=JOB.items.map(calcItem);
   let matBase=0,labHrs=0,mWJ=0,mOven=0,mBooth=0,area=0;
-  items.forEach(c=>{matBase+=c.matBase*c.q;labHrs+=c.hrs*c.q;mWJ+=c.mach.waterjet*c.q;mOven+=c.mach.oven*c.q;mBooth+=c.mach.booth*c.q;area+=c.area*c.q});
+  items.forEach(c=>{if(!c.area)return;matBase+=c.matBase*c.q;labHrs+=c.hrs*c.q;mWJ+=c.mach.waterjet*c.q;mOven+=c.mach.oven*c.q;mBooth+=c.mach.booth*c.q;area+=c.area*c.q});
   const jobHrs={};
   if(JOB.colorSource==='custom') jobHrs['Custom color match coordination']=R.customMatchHrs;
   if(num(JOB.driveHrs)) jobHrs['Drive time (man-hrs)']=num(JOB.driveHrs)*R.crew;
@@ -516,7 +516,7 @@ function renderJobForm(){
 }
 
 function renderChips(){
-  $('#itemChips').innerHTML=JOB.items.map((it,i)=>`<button class="chip" data-i="${i}" aria-pressed="${i===cur}">${it.qty>1?it.qty+' × ':''}${ftin(num(it.width))} × ${ftin(num(it.proj))}</button>`).join('');
+  $('#itemChips').innerHTML=JOB.items.map((it,i)=>`<button class="chip" data-i="${i}" aria-pressed="${i===cur}">${it.qty>1?it.qty+' × ':''}${num(it.width)&&num(it.proj)?ftin(num(it.width))+' × '+ftin(num(it.proj)):'New canopy'}</button>`).join('');
 }
 
 /* ---------- outputs ---------- */
@@ -640,6 +640,7 @@ function renderOut(J){
 
 function renderSide(J){
   $('#sell').textContent=money0(J.sell);
+  if(!J.area){$('#sell').textContent='Enter a size';$('#sellSub').textContent='Width and projection on each canopy';}else
   $('#sellSub').textContent=`${r2(J.area)} sq ft · ${J.area?money(J.sell/J.area):'$0'}/sq ft · factory ${money0(J.factory)}`;
   $('#mkVal').textContent=num(JOB.markup).toFixed(2);
   $('#markup').value=JOB.markup;

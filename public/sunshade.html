@@ -203,11 +203,11 @@ function merge(d,s){if(Array.isArray(d)){if(!Array.isArray(s))return clone(d);re
 
 function migrate(saved,out){if(saved&&saved.ohMat===undefined)out.margin=33;return out}
 function newItem(over={}){return Object.assign({
-  qty:1, width:144, proj:36, style:'outrigger', blade:'b6', orient:'parallel', spacing:8, countOverride:'', secOverride:'', attach:'weld',
+  qty:1, width:'', proj:'', style:'outrigger', blade:'b6', orient:'parallel', spacing:8, countOverride:'', secOverride:'', attach:'weld',
   trim:'none', channel:'c8', support:'cant', shape:'straight', bar:6, supSp:96, supOverride:'', plateSize:'5" x 5" x 3/8"',
-  colorName:'TBD from Standard', colorNo:'', fastPC:false,
-  side:'front', facing:'', locDesc:'',
-  mountH:'In drawings', obstructions:'None', special:'', exterior:'Stucco', construction:'Wood frame', depth:'6"',
+  colorName:'', colorNo:'', fastPC:false,
+  side:'', facing:'', locDesc:'',
+  mountH:'', obstructions:'', special:'', exterior:'Stucco', construction:'Wood frame', depth:'',
   anchor:'lag', exposure:'Inland', notes:''
 },over)}
 function newJob(){return {name:'',no:'',margin:null,items:[newItem()],
@@ -330,9 +330,9 @@ function calcItem(it){
 function calcJob(){
   const items=JOB.items.map(calcItem);
   let matBase=0,labHrs=0,area=0;const missing=new Set();
-  items.forEach(c=>{matBase+=c.matBase*c.q;labHrs+=c.hrs*c.q;area+=c.area*c.q;c.missing.forEach(m=>missing.add(m))});
+  items.forEach(c=>{if(!c.area)return;matBase+=c.matBase*c.q;labHrs+=c.hrs*c.q;area+=c.area*c.q;c.missing.forEach(m=>missing.add(m))});
   const jobHrs={},crew=Math.max(1,num(S.install.crew));
-  const shapes=new Set(items.filter(c=>c.nOut).map(c=>c.it.shape));
+  const shapes=new Set(items.filter(c=>c.nOut&&c.area).map(c=>c.it.shape));
   let setup=0;shapes.forEach(s=>setup+=num((S.shapes[s]||{}).setup));
   if(setup)jobHrs['Water jet program setup']=setup/60;
   jobHrs['Final check & label']=num(S.lab.finalCheck)/60;
@@ -441,7 +441,7 @@ function renderJobForm(){
     ${f('costOther','Other outsource $','estimator')}`;
 }
 function renderChips(){
-  $('#itemChips').innerHTML=JOB.items.map((it,i)=>`<button class="chip" data-i="${i}" aria-pressed="${i===cur}">${num(it.qty)>1?esc(it.qty)+' × ':''}${ftin(num(it.width))} × ${ftin(num(it.proj))}</button>`).join('');
+  $('#itemChips').innerHTML=JOB.items.map((it,i)=>`<button class="chip" data-i="${i}" aria-pressed="${i===cur}">${num(it.qty)>1?esc(it.qty)+' × ':''}${num(it.width)&&num(it.proj)?ftin(num(it.width))+' × '+ftin(num(it.proj)):'New sunshade'}</button>`).join('');
 }
 
 /* ---------- outputs ---------- */
@@ -560,6 +560,7 @@ function renderOut(J){
 }
 function renderSide(J){
   $('#sell').textContent=money0(J.sell);
+  if(!J.area){$('#sell').textContent='Enter a size';$('#sellSub').textContent='Width and projection on each sunshade';}else
   $('#sellSub').textContent=`${r2(J.area)} sq ft · ${J.area?money(J.sell/J.area):'$0'}/sq ft · profit ${money0(J.sell-J.cost)}`;
   const mp=Math.round(J.m*100);
   $('#mkVal').textContent=mp+'%';$('#margin').value=mp;
