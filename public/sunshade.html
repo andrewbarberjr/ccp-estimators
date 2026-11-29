@@ -318,7 +318,7 @@ function calcItem(it){
   H['Wall plates fab']=plates*num(L.plateFab)/60;
   if(nTie)H['Tie-back rods']=nTie*num(L.tieback)/60;
   if(framed){H['Frame corners cut & weld']=4*nSec*num(L.corner)/60;H['Frame corners grind & finish']=4*nSec*num(L.grind)/60;H['Channel cuts, fit & square']=nSec*(4*num(L.chanCut)+num(L.fit))/60}
-  if(splices)H['Splices (water jet + weld)']=splices*(2*num(L.spliceJet)+num(L.spliceWeld))/60;
+  if(splices)H['Splices (prep + weld)']=splices*(2*num(L.spliceJet)+num(L.spliceWeld))/60;
   const powder=JOB.colorSource==='mill'?0:area/100*num(S.powder.per100)+(it.fastPC?num(S.powder.fastenersHrs):0);
   if(powder)H['Powder coat (clean, prep, coat)']=powder;
   H['Field install (man-hrs)']=area/100*num(S.install.hrsPer100)*Math.max(1,num(S.install.crew));
@@ -542,7 +542,7 @@ function pricesHTML(){
     ${grp('Mounting & splice ($ each)',[['hw.wallPlate','Wall plate with clevis, 3/8"'],['hw.tieback','Tie-back rod set'],['hw.splicePlate','Splice plate 3/8" alum']],pr)}
     ${grp('Fasteners ($ each)',[['hw.screw','SS blade screw']].concat(Object.keys(S.anchors).map(k=>[`anchors.${k}.price`,S.anchors[k].name])),pr)}
     ${grp('Outriggers (min)',Object.keys(S.shapes).flatMap(k=>[[`shapes.${k}.setup`,S.shapes[k].name+' program setup / job'],[`shapes.${k}.cut`,S.shapes[k].name+' water jet / pc'],[`shapes.${k}.drill`,S.shapes[k].name+' drill / pc']]).concat([['lab.outConn','Outrigger to wall plate / pc']]),rl)}
-    ${grp('Shop labor (min)',[['lab.plateFab','Wall plate fab, each'],['lab.tieback','Tie-back rod, each'],['lab.assemble','Assemble, per blade'],['lab.finalCheck','Final check & label, per job'],['lab.corner','Frame corner cut & weld'],['lab.grind','Frame corner grind & finish'],['lab.chanCut','Channel cut'],['lab.fit','Fit & square, per section'],['lab.spliceJet','Splice plate water jet, each'],['lab.spliceWeld','Splice weld-in, per splice']],rl)}
+    ${grp('Shop labor (min)',[['lab.plateFab','Wall plate fab, each'],['lab.tieback','Tie-back rod, each'],['lab.assemble','Assemble, per blade'],['lab.finalCheck','Final check & label, per job'],['lab.corner','Frame corner cut & weld'],['lab.grind','Frame corner grind & finish'],['lab.chanCut','Channel cut'],['lab.fit','Fit & square, per section'],['lab.spliceJet','Splice plate prep, each'],['lab.spliceWeld','Splice weld-in, per splice']],rl)}
     ${grp('Powder & install',[['powder.per100','Powder coat hrs per 100 sq ft'],['powder.fastenersHrs','Fastener powder coat hrs per sunshade'],['powder.customHrs','Custom color match hrs'],['install.crew','Install crew size'],['install.hrsPer100','Install crew hrs per 100 sq ft'],['install.anchorsCant','Anchors per cantilever outrigger'],['install.anchorsTie','Anchors per tie-back / hung plate'],['install.backOC','Back channel anchor spacing (in)']],rl)}
     ${grp('Rates & limits',[['rate','Labor rate $/hr (loaded)'],['ohMat','Materials overhead (x materials)'],['ohLab','Labor overhead (x labor)'],['hardwarePct','Hardware & sealant (x materials)'],['liftRate','Lift truck $/hr (cost, no overhead)'],['margin','Default margin %'],['taxPct','Sales tax on Eastern material %'],['freight','Freight / will call per job $'],['mileage','Mileage $ per mile'],['sectionMax','Max section length (ft)'],['cantMax','Max cantilever projection (in)'],['projMax','Max projection (in)'],['barStock','Flat bar stock length (ft)'],['outExtra','Outrigger length past projection (in)'],['hw.screwsPerEnd','Screws per blade attachment']],rl)}
   </div>`;
