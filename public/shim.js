@@ -38,7 +38,7 @@
     if (asking) return asking;
     asking = new Promise(resolve => {
       const w = document.createElement("div"); w.className = "ccp-pin";
-      w.innerHTML = `<form><h4>Admin PIN</h4><div>Changing shared prices, overhead or labor times needs the admin PIN.</div><input type="password" inputmode="numeric" autocomplete="off" aria-label="Admin PIN"><div class="err"></div><div class="row"><button type="button" class="c">Cancel</button><button type="submit" class="p">Unlock</button></div></form>`;
+      w.innerHTML = `<form><h4>Admin PIN</h4><div>Changing shared prices, overhead or labor times needs the admin PIN.</div><input type="password" autocapitalize="characters" autocomplete="off" aria-label="Admin PIN"><div class="err"></div><div class="row"><button type="button" class="c">Cancel</button><button type="submit" class="p">Unlock</button></div></form>`;
       document.body.appendChild(w);
       const f = w.querySelector("form"), i = w.querySelector("input"), er = w.querySelector(".err");
       const done = v => { w.remove(); asking = null; if (window.__ccpPinLabel) window.__ccpPinLabel(); resolve(v); };
