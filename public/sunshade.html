@@ -175,7 +175,7 @@ table.bom input{padding:5px 7px;max-width:110px}
 <script>
 /* ---------- defaults ---------- */
 const DEF = {
-  rate:40, margin:33, ohMat:0.85, ohLab:0.85, taxPct:7, freight:40, mileage:2.0, sectionMax:20, cantMax:48, projMax:120,
+  rate:40, margin:33, ohMat:0.85, ohLab:0.85, hardwarePct:0.10, liftRate:25, taxPct:7, freight:40, mileage:2.0, sectionMax:20, cantMax:48, projMax:120,
   blades:[
     {id:"b21",name:"2-1/8\" Air Foil",pn:"56-63-200",depth:2.125,stock:16,price:1.44,cut:2,weld:2,screw:2},
     {id:"b4",name:"4\" Air Foil",pn:"56-63-400",depth:4,stock:24,price:4.264,cut:2,weld:2,screw:2},
@@ -213,7 +213,7 @@ function newItem(over={}){return Object.assign({
 function newJob(){return {name:'',no:'',margin:null,items:[newItem()],
   colorSource:'standard', powderCost:0, driveHrs:1, miles:0, trips:'',
   permitBldg:'Not included', permitEnc:'Not included', sidewalk:'Not included', historic:'Not included',
-  costPermit:'', costEquip:'', costEng:'', costOther:''}}
+  costPermit:'', costEquip:'', costEng:'', costOther:'', liftHrs:0}}
 
 /* ---------- state ---------- */
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -346,15 +346,16 @@ function calcJob(){
   labHrs+=Object.values(jobHrs).reduce((a,b)=>a+b,0);
   const powderCost=(JOB.colorSource==='prismatic'||JOB.colorSource==='custom')?num(JOB.powderCost):0;
   const freight=num(S.freight),mileage=trips*num(JOB.miles)*num(S.mileage);
-  const materials=matBase+powderCost+freight;
+  const hardware=matBase*num(S.hardwarePct),lift=num(JOB.liftHrs)*num(S.liftRate);
+  const materials=matBase+hardware+powderCost+freight;
   const labor=labHrs*num(S.rate);
   const outsource=num(JOB.costPermit)+num(JOB.costEquip)+num(JOB.costEng)+num(JOB.costOther);
-  const sub=materials+labor+mileage+outsource;
+  const sub=materials+labor+mileage+outsource+lift;
   const oh={mat:materials*num(S.ohMat),lab:labor*num(S.ohLab)};
   const cost=sub+oh.mat+oh.lab;
   const m=Math.min(90,Math.max(0,num(JOB.margin??S.margin)))/100;
   const sell=cost/(1-m);
-  return {items,matBase,powderCost,freight,materials,labHrs,labor,mileage,outsource,sub,oh,cost,m,sell,area,jobHrs,trips,onSite,crew,missing};
+  return {items,matBase,hardware,lift,powderCost,freight,materials,labHrs,labor,mileage,outsource,sub,oh,cost,m,sell,area,jobHrs,trips,onSite,crew,missing};
 }
 
 /* ---------- forms ---------- */
@@ -439,6 +440,7 @@ function renderJobForm(){
     ${s('sidewalk','Sidewalk closure',optA(inc,j.sidewalk))}
     ${s('historic','Historic approval',optA(inc,j.historic))}
     ${f('costPermit','Permit cost $','estimator')}
+    ${f('liftHrs','Lift truck hrs','0','$'+S.liftRate+'/hr at cost')}
     ${f('costEquip','Equipment rental $','estimator')}
     ${f('costEng','Engineering $','estimator')}
     ${f('costOther','Other outsource $','estimator')}`;
@@ -493,6 +495,7 @@ function bomHTML(J){
     rows+=`<tr class="grp"><td colspan="5">Sunshade ${i+1} · qty ${c.q} · ${ftin(c.W)} × ${ftin(c.Pj)}</td></tr>`;
     c.mat.forEach(m=>rows+=`<tr><td>${esc(m.grp)}</td><td>${esc(m.desc)}${m.part?` <span class="note">${esc(m.part)}</span>`:''}</td><td class="n">${r2(m.qty*c.q)} ${esc(m.unit)}</td><td class="n">${money(m.price)}</td><td class="n">${money(m.ext*c.q)}</td></tr>`)});
   if(J.powderCost)rows+=`<tr class="grp"><td colspan="4">Powder</td><td class="n">${money(J.powderCost)}</td></tr>`;
+  rows+=`<tr class="grp"><td colspan="4">Hardware &amp; sealant (${num(S.hardwarePct)} x materials)</td><td class="n">${money(J.hardware)}</td></tr>`;
   rows+=`<tr class="grp"><td colspan="4">Freight / will call</td><td class="n">${money(J.freight)}</td></tr>`;
   let cuts='';
   J.items.forEach((c,i)=>c.cutGroups.forEach(g=>{
@@ -541,7 +544,7 @@ function pricesHTML(){
     ${grp('Outriggers (min)',Object.keys(S.shapes).flatMap(k=>[[`shapes.${k}.setup`,S.shapes[k].name+' program setup / job'],[`shapes.${k}.cut`,S.shapes[k].name+' water jet / pc'],[`shapes.${k}.drill`,S.shapes[k].name+' drill / pc']]).concat([['lab.outConn','Outrigger to wall plate / pc']]),rl)}
     ${grp('Shop labor (min)',[['lab.plateFab','Wall plate fab, each'],['lab.tieback','Tie-back rod, each'],['lab.assemble','Assemble, per blade'],['lab.finalCheck','Final check & label, per job'],['lab.corner','Frame corner cut & weld'],['lab.grind','Frame corner grind & finish'],['lab.chanCut','Channel cut'],['lab.fit','Fit & square, per section'],['lab.spliceJet','Splice plate water jet, each'],['lab.spliceWeld','Splice weld-in, per splice']],rl)}
     ${grp('Powder & install',[['powder.per100','Powder coat hrs per 100 sq ft'],['powder.fastenersHrs','Fastener powder coat hrs per sunshade'],['powder.customHrs','Custom color match hrs'],['install.crew','Install crew size'],['install.hrsPer100','Install crew hrs per 100 sq ft'],['install.anchorsCant','Anchors per cantilever outrigger'],['install.anchorsTie','Anchors per tie-back / hung plate'],['install.backOC','Back channel anchor spacing (in)']],rl)}
-    ${grp('Rates & limits',[['rate','Labor rate $/hr (loaded)'],['ohMat','Materials overhead (x materials)'],['ohLab','Labor overhead (x labor)'],['margin','Default margin %'],['taxPct','Sales tax on Eastern material %'],['freight','Freight / will call per job $'],['mileage','Mileage $ per mile'],['sectionMax','Max section length (ft)'],['cantMax','Max cantilever projection (in)'],['projMax','Max projection (in)'],['barStock','Flat bar stock length (ft)'],['outExtra','Outrigger length past projection (in)'],['hw.screwsPerEnd','Screws per blade attachment']],rl)}
+    ${grp('Rates & limits',[['rate','Labor rate $/hr (loaded)'],['ohMat','Materials overhead (x materials)'],['ohLab','Labor overhead (x labor)'],['hardwarePct','Hardware & sealant (x materials)'],['liftRate','Lift truck $/hr (cost, no overhead)'],['margin','Default margin %'],['taxPct','Sales tax on Eastern material %'],['freight','Freight / will call per job $'],['mileage','Mileage $ per mile'],['sectionMax','Max section length (ft)'],['cantMax','Max cantilever projection (in)'],['projMax','Max projection (in)'],['barStock','Flat bar stock length (ft)'],['outExtra','Outrigger length past projection (in)'],['hw.screwsPerEnd','Screws per blade attachment']],rl)}
   </div>`;
 }
 function easternRequest(){
@@ -571,9 +574,11 @@ function renderSide(J){
     <tr class="sec"><td>Costs</td><td></td></tr>
     <tr><td>Materials (incl. tax)</td><td>${money(J.matBase)}</td></tr>
     ${J.powderCost?`<tr><td>Powder</td><td>${money(J.powderCost)}</td></tr>`:''}
+    <tr><td>Hardware &amp; sealant</td><td>${money(J.hardware)}</td></tr>
     <tr><td>Freight / will call</td><td>${money(J.freight)}</td></tr>
     <tr><td>Labor (${r2(J.labHrs)} hrs)</td><td>${money(J.labor)}</td></tr>
     <tr><td>Mileage</td><td>${money(J.mileage)}</td></tr>
+    <tr><td>Lift truck (${r2(num(JOB.liftHrs))} hrs, at cost)</td><td>${money(J.lift)}</td></tr>
     <tr><td>Outsource</td><td>${money(J.outsource)}</td></tr>
     <tr class="tot"><td>Subtotal</td><td>${money(J.sub)}</td></tr>
     <tr class="sec"><td>Overhead</td><td></td></tr>

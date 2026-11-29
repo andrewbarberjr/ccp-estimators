@@ -206,9 +206,9 @@ const DEFAULT_RULES = {
   cornerWeld:1, cornerGrind:0.5, armHrs:1, colHrs:2,
   panShopMin:10, panFieldMin:15, spliceWeld:0.5, waterjetMinPerPlate:10, platesPerSplice:2,
   powderHrsPer100:2, bothSidesPer100:2, fastenerPcHrs:2, customMatchHrs:5,
-  hardwarePct:0.25, easternTax:0.07,
+  hardwarePct:0.10, easternTax:0.07, rulesV:2,
   ohMat:0.85, ohLab:0.85, ohMach:0.60, ohOut:0.30,
-  rateWaterjet:150, rateLift:100, rateOven:80, rateBooth:10,
+  rateWaterjet:0, rateLift:25, rateOven:0, rateBooth:0,
   maxWidth:282, maxProjHanger:120, maxProjCant:48, spliceProj:84,
   armSpacing:60, panDeduct:5, panWidth:8, stock:288, anchorOC:16,
   anchorsHangerPlate:2, anchorsCantArm:4, anchorsColumn:4
@@ -243,7 +243,7 @@ const RULE_LABELS = {
   powderHrsPer100:"Powder coat hrs per 100 sq ft",bothSidesPer100:"Both-sides adder hrs per 100 sq ft",fastenerPcHrs:"Fastener powder coat hrs per canopy",customMatchHrs:"Custom color match hrs",
   hardwarePct:"Hardware & sealant (x materials)",easternTax:"Sales tax on Eastern material",
   ohMat:"Materials overhead",ohLab:"Labor overhead",ohMach:"Machine overhead",ohOut:"Outsource overhead",
-  rateWaterjet:"Water jet $/hr",rateLift:"Lift truck $/hr",rateOven:"Powder oven $/hr",rateBooth:"Powder booth $/hr",
+  rateWaterjet:"Water jet $/hr",rateLift:"Lift truck $/hr (cost, no overhead)",rateOven:"Powder oven $/hr",rateBooth:"Powder booth $/hr",
   maxWidth:"Max width before splice (in)",maxProjHanger:"Max projection, hanger arm (in)",maxProjCant:"Max projection, cantilever (in)",spliceProj:"Projection needing splice (in)",
   armSpacing:"Arm spacing (in)",panDeduct:"Pan deduct off projection (in)",panWidth:"Pan coverage width (in)",stock:"Stock length (in)",anchorOC:"Back gutter anchor spacing (in)",
   anchorsHangerPlate:"Anchors per hanger arm plate",anchorsCantArm:"Anchors per cantilever arm",anchorsColumn:"Anchors per column base"
@@ -262,7 +262,7 @@ function newItem(over={}){return Object.assign({
 },over)}
 function newJob(){return {name:'',no:'',markup:1.5,
   items:[newItem()],
-  colorSource:'standard', powderCost:0, driveHrs:1, liftHrs:4,
+  colorSource:'standard', powderCost:0, driveHrs:1, liftHrs:0,
   permitBldg:'Not included', permitEnc:'Not included', sidewalk:'Not included', historic:'Not included',
   costPermit:'', costEquip:'', costEng:'', costOther:''}}
 
@@ -271,7 +271,8 @@ const store = {
   get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 };
-let RULES = Object.assign({},DEFAULT_RULES,store.get('ccp-canopy-rules')||{});
+function migRules(r){if(!(r.rulesV>=2)){r.hardwarePct=0.10;r.rateLift=25;r.rulesV=2;}r.rateWaterjet=0;r.rateOven=0;r.rateBooth=0;return r}
+let RULES = migRules(Object.assign({},DEFAULT_RULES,store.get('ccp-canopy-rules')||{}));
 let PRICES = Object.assign({},DEFAULT_PRICES,store.get('ccp-canopy-prices')||{});
 let STAMPS = store.get('ccp-canopy-stamps')||{};
 let META = Object.assign({quoteNo:'',quoteDate:''},store.get('ccp-canopy-meta')||{});
@@ -416,11 +417,11 @@ function calcJob(){
   const hardware=matBase*R.hardwarePct;
   const materials=matBase+hardware+powderCost;
   const labor=labHrs*R.laborRate;
-  const machLines=[['Water jet',mWJ,R.rateWaterjet],['Lift truck',num(JOB.liftHrs),R.rateLift],['Powder oven',mOven,R.rateOven],['Powder booth',mBooth,R.rateBooth]];
+  const machLines=[['Lift truck',num(JOB.liftHrs),R.rateLift]]; // oven, booth and water jet are paid for by overhead
   const machines=machLines.reduce((s,[,h,r])=>s+h*r,0);
   const outsource=num(JOB.costPermit)+num(JOB.costEquip)+num(JOB.costEng)+num(JOB.costOther);
   const sub=materials+labor+machines+outsource;
-  const oh={mat:materials*R.ohMat,lab:labor*R.ohLab,mach:machines*R.ohMach,out:outsource*R.ohOut};
+  const oh={mat:materials*R.ohMat,lab:labor*R.ohLab,mach:0,out:outsource*R.ohOut};
   const factory=sub+oh.mat+oh.lab+oh.mach+oh.out;
   const sell=factory*num(JOB.markup);
   return {items,matBase,hardware,powderCost,materials,labHrs,labor,machLines,machines,outsource,sub,oh,factory,sell,area,jobHrs};
@@ -592,7 +593,7 @@ function hoursHTML(J){
   rows+=`<tr class="grp"><td>Total labor hours</td><td></td><td class="n">${r2(J.labHrs)}</td></tr>`;
   let mrows=J.machLines.map(([n,h,r])=>`<tr><td>${n}</td><td class="n">${r2(h)} hr</td><td class="n">${money(r)}</td><td class="n">${money(h*r)}</td></tr>`).join('');
   return `<div class="scroll"><table class="bom" style="min-width:420px"><thead><tr><th>Labor</th><th>Hrs</th><th>Hrs</th></tr></thead><tbody>${rows}</tbody></table></div>
-  <h3 style="margin-top:22px">Machines (enter in Square)</h3><div class="scroll"><table class="bom" style="min-width:420px"><thead><tr><th>Machine</th><th>Time</th><th>Rate</th><th>Cost</th></tr></thead><tbody>${mrows}</tbody></table></div>`;
+  <h3 style="margin-top:22px">Lift truck (enter in Square)</h3><div class="scroll"><table class="bom" style="min-width:420px"><thead><tr><th>Machine</th><th>Time</th><th>Rate</th><th>Cost</th></tr></thead><tbody>${mrows}</tbody></table></div>`;
 }
 function pricesHTML(){
   const age=k=>{const d=STAMPS[k];if(!d)return '';const days=Math.floor((Date.now()-new Date(d+'T12:00:00'))/864e5);return days>45?' old':''};
@@ -619,7 +620,7 @@ function pricesHTML(){
     ${grp('Arms',['pipe1_ft','rod38_ft','clevis','tab','plate_4','plate_6','plate_8','cantPlate'],pr)}
     ${grp('Columns',pk.filter(k=>k.startsWith('col_')),pr)}
     ${grp('Labor',['laborRate','crew','installCrewHrsPer100','cornerWeld','cornerGrind','armHrs','colHrs','panShopMin','panFieldMin','spliceWeld','powderHrsPer100','bothSidesPer100','fastenerPcHrs','customMatchHrs'],rl)}
-    ${grp('Overhead & machines',['hardwarePct','easternTax','ohMat','ohLab','ohMach','ohOut','rateWaterjet','rateLift','rateOven','rateBooth','waterjetMinPerPlate','platesPerSplice'],rl)}
+    ${grp('Overhead & lift',['hardwarePct','easternTax','ohMat','ohLab','ohOut','rateLift','platesPerSplice'],rl)}
     ${grp('Limits & layout',['maxWidth','maxProjHanger','maxProjCant','spliceProj','armSpacing','panDeduct','panWidth','stock','anchorOC','anchorsHangerPlate','anchorsCantArm','anchorsColumn'],rl)}
   </div>`;
 }
@@ -652,13 +653,12 @@ function renderSide(J){
     <tr class="sec"><td>Costs</td><td></td></tr>
     <tr><td>Materials</td><td>${money(J.materials)}</td></tr>
     <tr><td>Labor (${r2(J.labHrs)} hrs)</td><td>${money(J.labor)}</td></tr>
-    <tr><td>Machines</td><td>${money(J.machines)}</td></tr>
+    <tr><td>Lift truck (${r2(num(JOB.liftHrs))} hrs, at cost)</td><td>${money(J.machines)}</td></tr>
     <tr><td>Outsource</td><td>${money(J.outsource)}</td></tr>
     <tr class="tot"><td>Subtotal</td><td>${money(J.sub)}</td></tr>
     <tr class="sec"><td>Overhead</td><td></td></tr>
     <tr><td>Materials × ${R.ohMat}</td><td>${money(J.oh.mat)}</td></tr>
     <tr><td>Labor × ${R.ohLab}</td><td>${money(J.oh.lab)}</td></tr>
-    <tr><td>Machines × ${R.ohMach}</td><td>${money(J.oh.mach)}</td></tr>
     <tr><td>Outsource × ${R.ohOut}</td><td>${money(J.oh.out)}</td></tr>
     <tr class="grand"><td>Total factory cost</td><td>${money(J.factory)}</td></tr>
     <tr><td>× Markup ${num(JOB.markup).toFixed(2)}</td><td>${money(J.sell)}</td></tr>`;
@@ -712,7 +712,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='confirmEastern'){const d=today();EASTERN_KEYS.forEach(k=>STAMPS[k]=d);META.quoteDate=META.quoteDate||d;savePricebook();$('#out').innerHTML='';render(false);return}
   if(b.id==='easternReq'){const t=easternRequest(),io=$('#priceIO');try{await navigator.clipboard.writeText(t);b.textContent='Copied. Paste into your email'}catch(err){b.textContent='Selected below. Press Ctrl+C'}io.hidden=false;io.value=t;io.select();setTimeout(()=>b.textContent='Copy Eastern price request',2500);return}
   if(b.id==='copyPrices'){const t=JSON.stringify({prices:PRICES,rules:RULES,stamps:STAMPS,meta:META});try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(err){const io=$('#priceIO');io.hidden=false;io.value=t;io.select();b.textContent='Selected below'}setTimeout(()=>b.textContent='Copy price list',2000);return}
-  if(b.id==='pastePrices'){const io=$('#priceIO');if(io.hidden||!io.value.trim()){io.hidden=false;io.value='';io.focus();return}try{const d=JSON.parse(io.value);if(d.prices)PRICES=Object.assign({},DEFAULT_PRICES,d.prices);if(d.rules)RULES=Object.assign({},DEFAULT_RULES,d.rules);if(d.stamps)STAMPS=d.stamps;if(d.meta)META=Object.assign(META,d.meta);savePricebook();$('#out').innerHTML='';render()}catch(err){io.value='That text is not a copied price list. Copy it again from the other computer.'}return}
+  if(b.id==='pastePrices'){const io=$('#priceIO');if(io.hidden||!io.value.trim()){io.hidden=false;io.value='';io.focus();return}try{const d=JSON.parse(io.value);if(d.prices)PRICES=Object.assign({},DEFAULT_PRICES,d.prices);if(d.rules)RULES=migRules(Object.assign({},DEFAULT_RULES,d.rules));if(d.stamps)STAMPS=d.stamps;if(d.meta)META=Object.assign(META,d.meta);savePricebook();$('#out').innerHTML='';render()}catch(err){io.value='That text is not a copied price list. Copy it again from the other computer.'}return}
   if(b.id==='resetPrices'){if(b.dataset.arm){PRICES={...DEFAULT_PRICES};RULES={...DEFAULT_RULES};STAMPS={};META={quoteNo:'',quoteDate:''};savePricebook();$('#out').innerHTML='';render()}else{b.dataset.arm=1;b.textContent='Tap again to reset';setTimeout(()=>{b.textContent='Reset to defaults';delete b.dataset.arm},3000)}return}
 });
 render();
@@ -726,7 +726,7 @@ render();
     if(!snap.exists){ if(!snap.metadata.fromCache) savePricebook(); setSync(syncText()); return }
     if(snap.metadata.hasPendingWrites) return;
     const d=snap.data()||{};
-    PRICES=Object.assign({},DEFAULT_PRICES,d.prices||{});RULES=Object.assign({},DEFAULT_RULES,d.rules||{});
+    PRICES=Object.assign({},DEFAULT_PRICES,d.prices||{});RULES=migRules(Object.assign({},DEFAULT_RULES,d.rules||{}));
     STAMPS=Object.assign({},d.stamps||{});META=Object.assign({quoteNo:'',quoteDate:''},d.meta||{});
     store.set('ccp-canopy-prices',PRICES);store.set('ccp-canopy-rules',RULES);store.set('ccp-canopy-stamps',STAMPS);store.set('ccp-canopy-meta',META);
     const a=document.activeElement, typing=a&&(a.dataset.p||a.dataset.r||a.dataset.m);
