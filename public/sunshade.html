@@ -548,13 +548,12 @@ function pricesHTML(){
   </div>`;
 }
 function easternRequest(){
-  const L=['Hi,','','Please send updated pricing on the items below. Same material and stock lengths as our last quote'+(META.quoteNo?' (#'+META.quoteNo+(META.quoteDate?', '+META.quoteDate:'')+')':'')+'. Price per foot, before tax, please.','','Part #      Description                          Stock    Last price/ft'];
-  const row=(pn,d,st,p)=>L.push(`${(pn||'-').padEnd(12)}${d.padEnd(37)}${(st+"'").padEnd(9)}${num(p)>0?'$'+num(p).toFixed(3):'need price'}`);
-  L.push('','SUNSHADE BLADES AND TRIM');S.blades.forEach(b=>row(b.pn,b.name,b.stock,b.price));
-  L.push('','FLAT BAR (outriggers)');S.bars.forEach(b=>row(b.pn,'1/4" x '+b.w+'" flat bar',S.barStock,b.price));
-  L.push('','CHANNEL FASCIA');S.channel.forEach(c=>row('',c.name,c.stock,c.price));
-  L.push('','Thank you,','Andrew Barber','Coastal Canvas Products','912-236-2417');
-  return L.join('\n');
+  // Everything the sunshade estimator buys from Eastern Metal, as table rows.
+  const d=META.quoteDate||'',rows=[];
+  S.blades.forEach(b=>rows.push({pn:b.pn,item:b.name,stock:b.stock+"'",unit:'per ft',last:num(b.price),decimals:3,date:d}));
+  S.bars.forEach(b=>rows.push({pn:b.pn,item:'1/4" x '+b.w+'" flat bar (outriggers)',stock:S.barStock+"'",unit:'per ft',last:num(b.price),decimals:3,date:d}));
+  S.channel.forEach(c=>rows.push({pn:'',item:c.name,stock:c.stock+"'",unit:'per ft',last:num(c.price),decimals:3,date:num(c.price)>0?d:''}));
+  return [{title:'SUNSHADES',quote:META.quoteNo?('#'+META.quoteNo+(d?', '+d:'')):'',rows}];
 }
 function renderOut(J){
   const o=$('#out');
@@ -631,7 +630,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='delItem'){if(JOB.items.length>1){JOB.items.splice(cur,1);cur=Math.max(0,cur-1);save();render()}return}
   if(b.id==='newJob'){if(b.dataset.arm){JOB=newJob();cur=0;save();render();b.textContent='New job';delete b.dataset.arm}else{b.dataset.arm=1;b.textContent='Tap again to clear';setTimeout(()=>{b.textContent='New job';delete b.dataset.arm},3000)}return}
   if(b.dataset.copy){const t=document.getElementById('txt_'+b.dataset.copy).textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(err){const r=document.createRange();r.selectNodeContents(document.getElementById('txt_'+b.dataset.copy));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected. Press Ctrl+C'}setTimeout(()=>b.textContent=b.dataset.copy==='p'?'Copy proposal text':'Copy work order',2000);return}
-  if(b.id==='easternReq'){const t=easternRequest(),io=$('#priceIO');try{await navigator.clipboard.writeText(t);b.textContent='Copied. Paste into your email'}catch(err){b.textContent='Selected below. Press Ctrl+C'}io.hidden=false;io.value=t;io.select();setTimeout(()=>b.textContent='Copy Eastern price request',2500);return}
+  if(b.id==='easternReq'){window.ccpEastern.copy(easternRequest(),b,$('#priceIO'));return}
   if(b.id==='copyPrices'){const t=JSON.stringify({cfg:S,meta:META});try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(err){const io=$('#priceIO');io.hidden=false;io.value=t;io.select();b.textContent='Selected below'}setTimeout(()=>b.textContent='Copy price list',2000);return}
   if(b.id==='pastePrices'){const io=$('#priceIO');if(io.hidden||!io.value.trim()){io.hidden=false;io.value='';io.focus();return}try{const d=JSON.parse(io.value);if(!d.cfg)throw 0;S=migrate(d.cfg,merge(DEF,d.cfg));if(d.meta)META=Object.assign({},DEF_META,d.meta);savePricebook();$('#out').innerHTML='';render()}catch(err){io.value='That text is not a copied price list. Copy it again from the other computer.'}return}
 });

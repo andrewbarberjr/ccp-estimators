@@ -90,3 +90,40 @@
   });
   window.claude = {use: async n => n === "db" ? {doc} : null};
 })();
+
+// ---- Eastern Metal price request: one table, copied as a real table for Outlook (plain text as fallback) ----
+(() => {
+  const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  const COLS = ["Part #", "Item", "Stock length", "Priced", "Our last price", "Last quoted", "New price"];
+  function build(sections){
+    const th = 'style="border:1px solid #999;padding:4px 8px;background:#1b3a52;color:#fff;text-align:left"';
+    const td = 'style="border:1px solid #999;padding:4px 8px"';
+    const tdr = 'style="border:1px solid #999;padding:4px 8px;text-align:right"';
+    let html = `<p>Hi Mark,</p><p>Please send updated pricing on the items below. Same material and stock lengths as before. Prices before tax, please. You can fill in the New price column and send it back.</p>`;
+    let text = "Hi Mark,\n\nPlease send updated pricing on the items below. Same material and stock lengths as before. Prices before tax, please.\n";
+    for (const s of sections) {
+      html += `<p><b>${esc(s.title)}</b>${s.quote ? " (last quote " + esc(s.quote) + ")" : ""}</p><table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:13px"><tr>${COLS.map(c => `<th ${th}>${c}</th>`).join("")}</tr>`;
+      text += `\n${s.title}${s.quote ? " (last quote " + s.quote + ")" : ""}\n${COLS.join("\t")}\n`;
+      for (const r of s.rows) {
+        const last = r.last > 0 ? "$" + Number(r.last).toFixed(r.decimals || 2) : "need price";
+        html += `<tr><td ${td}>${esc(r.pn || "")}</td><td ${td}>${esc(r.item)}</td><td ${td}>${esc(r.stock || "")}</td><td ${td}>${esc(r.unit || "")}</td><td ${tdr}>${last}</td><td ${td}>${esc(r.date || "")}</td><td ${td}></td></tr>`;
+        text += [r.pn || "", r.item, r.stock || "", r.unit || "", last, r.date || "", ""].join("\t") + "\n";
+      }
+      html += "</table>";
+    }
+    const sig = ["Thank you,", "Andrew Barber", "Coastal Canvas Products", "912-236-2417"];
+    html += `<p>${sig.map(esc).join("<br>")}</p>`;
+    text += "\n" + sig.join("\n");
+    return {html, text};
+  }
+  async function copy(sections, btn, io){
+    const {html, text} = build(sections), label = btn.textContent;
+    try {
+      if (window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({"text/html": new Blob([html], {type: "text/html"}), "text/plain": new Blob([text], {type: "text/plain"})})]);
+      else await navigator.clipboard.writeText(text);
+      btn.textContent = "Copied. Paste into your email";
+    } catch (e) { if (io) { io.hidden = false; io.value = text; io.select(); } btn.textContent = "Selected below. Press Ctrl+C"; }
+    setTimeout(() => btn.textContent = label, 2500);
+  }
+  window.ccpEastern = {build, copy};
+})();

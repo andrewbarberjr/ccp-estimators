@@ -626,12 +626,15 @@ function pricesHTML(){
 }
 
 function easternRequest(){
+  // Everything the canopy estimator buys from Eastern Metal, as table rows.
   const PART={g_4x6:PROFILES['4x6'].part,g_4x8:PROFILES['4x8'].part,g_4x8C:PROFILES['4x8C'].part,g_4x10:PROFILES['4x10'].part,g_4x12:PROFILES['4x12'].part,a_ind10:ADDONS.ind10.part,a_ind12:ADDONS.ind12.part,pan:'56-63-046',saddle:'SB-CLIP',cant_ft:'19-61-340'};
-  const L=['Hi,','','Please send updated pricing on the items below. Same material and stock lengths as our last quote'+(META.quoteNo?' (#'+META.quoteNo+(META.quoteDate?', '+META.quoteDate:'')+')':'')+'. Before tax, please.','','Part #        Description                                   Last price'];
-  L.push('','METAL CANOPIES');
-  EASTERN_KEYS.forEach(k=>{const p=PRICES[k],ph=!STAMPS[k]&&p===DEFAULT_PRICES[k];L.push(`${(PART[k]||'-').padEnd(14)}${String(PRICE_LABELS[k]).padEnd(46)}${ph?'need price':'$'+num(p).toFixed(2)}`)});
-  L.push('','Thank you,','Andrew Barber','Coastal Canvas Products','912-236-2417');
-  return L.join('\n');
+  const keys=EASTERN_KEYS.concat(['a_ang22_ft','a_ang23_ft','a_ang24_ft','pipe1_ft']).filter((k,i,a)=>a.indexOf(k)===i);
+  const rows=keys.map(k=>{const lab=String(PRICE_LABELS[k]),m=lab.match(/\(([^)]*)\)\s*$/),unit=m?m[1]:'',item=lab.replace(/\s*\([^)]*\)\s*$/,'');
+    const stock=/24' stick/.test(unit)?"24'":'',priced=/per ft/.test(unit)?'per ft':/each/.test(unit)?'each':/stick/.test(unit)?'per stick':unit;
+    const ph=!STAMPS[k]&&PRICES[k]===DEFAULT_PRICES[k];
+    return {pn:PART[k]||'',item:PART[k]?item.replace(PART[k],'').trim():item,stock,unit:priced,last:ph?0:num(PRICES[k]),date:STAMPS[k]||''}});
+  rows.push({pn:'',item:'3/8" aluminum plate, 4\' x 8\' sheet (wall, splice and cantilever plates)',stock:'',unit:'per sheet',last:0,date:''});
+  return [{title:'METAL CANOPIES',quote:META.quoteNo?('#'+META.quoteNo+(META.quoteDate?', '+META.quoteDate:'')):'',rows}];
 }
 function renderOut(J){
   const o=$('#out');
@@ -710,7 +713,7 @@ document.addEventListener('click',async e=>{
   if(b.id==='newJob'){if(b.dataset.arm){JOB=newJob();JOB.items=[newItem()];cur=0;save();render();b.textContent='New job';delete b.dataset.arm}else{b.dataset.arm=1;b.textContent='Tap again to clear';setTimeout(()=>{b.textContent='New job';delete b.dataset.arm},3000)}return}
   if(b.dataset.copy){const t=document.getElementById('txt_'+b.dataset.copy).textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(err){const r=document.createRange();r.selectNodeContents(document.getElementById('txt_'+b.dataset.copy));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected. Press Ctrl+C'}setTimeout(()=>b.textContent=b.dataset.copy==='p'?'Copy proposal text':'Copy work order',2000);return}
   if(b.id==='confirmEastern'){const d=today();EASTERN_KEYS.forEach(k=>STAMPS[k]=d);META.quoteDate=META.quoteDate||d;savePricebook();$('#out').innerHTML='';render(false);return}
-  if(b.id==='easternReq'){const t=easternRequest(),io=$('#priceIO');try{await navigator.clipboard.writeText(t);b.textContent='Copied. Paste into your email'}catch(err){b.textContent='Selected below. Press Ctrl+C'}io.hidden=false;io.value=t;io.select();setTimeout(()=>b.textContent='Copy Eastern price request',2500);return}
+  if(b.id==='easternReq'){window.ccpEastern.copy(easternRequest(),b,$('#priceIO'));return}
   if(b.id==='copyPrices'){const t=JSON.stringify({prices:PRICES,rules:RULES,stamps:STAMPS,meta:META});try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(err){const io=$('#priceIO');io.hidden=false;io.value=t;io.select();b.textContent='Selected below'}setTimeout(()=>b.textContent='Copy price list',2000);return}
   if(b.id==='pastePrices'){const io=$('#priceIO');if(io.hidden||!io.value.trim()){io.hidden=false;io.value='';io.focus();return}try{const d=JSON.parse(io.value);if(d.prices)PRICES=Object.assign({},DEFAULT_PRICES,d.prices);if(d.rules)RULES=migRules(Object.assign({},DEFAULT_RULES,d.rules));if(d.stamps)STAMPS=d.stamps;if(d.meta)META=Object.assign(META,d.meta);savePricebook();$('#out').innerHTML='';render()}catch(err){io.value='That text is not a copied price list. Copy it again from the other computer.'}return}
   if(b.id==='resetPrices'){if(b.dataset.arm){PRICES={...DEFAULT_PRICES};RULES={...DEFAULT_RULES};STAMPS={};META={quoteNo:'',quoteDate:''};savePricebook();$('#out').innerHTML='';render()}else{b.dataset.arm=1;b.textContent='Tap again to reset';setTimeout(()=>{b.textContent='Reset to defaults';delete b.dataset.arm},3000)}return}
