@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<script>window.CCP_APP="canopy";</script><script src="shim.js"></script>
+<script>window.CCP_APP="canopy";</script><script src="shim.js"></script><script src="squarecoil.js"></script>
 <title>CCP Canopy Estimator</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -739,6 +739,25 @@ render();
     render(false); if(!typing) setSync(syncText());
   },()=>{pbShared=false;setSync('Shared price list is not available right now. Changes are kept in this browser.')});
 })();
+
+/* ---------- SquareCoil hand-off (public/squarecoil.js) ---------- */
+window.CCP_SC={app:'canopy',
+  crew:()=>RULES.crew,
+  job:()=>({no:JOB.no,name:JOB.name}),
+  setJob:(no,name)=>{JOB.no=no||'';if(name&&!JOB.name)JOB.name=name;save();render(false)},
+  data:()=>{
+    const J=calcJob(),mats=new Map(),labor=[];
+    J.items.forEach(c=>{if(!c.area)return;
+      c.mat.forEach(m=>{const key=m.part?'pn:'+m.part:'d:'+m.desc,o=mats.get(key);
+        if(o)o.qty+=m.qty*c.q;else mats.set(key,{key,label:m.part?m.desc.replace(/,? \d+ @ .*$/,''):m.desc,qty:m.qty*c.q,unit:m.unit,part:m.part||''})});
+      Object.entries(c.H).forEach(([task,h])=>labor.push({task,hours:h*c.q}))});
+    Object.entries(J.jobHrs).forEach(([task,h])=>labor.push({task,hours:h}));
+    const manual=[['Hardware & sealant ('+Math.round(RULES.hardwarePct*100)+'% of materials)',money(J.hardware)]];
+    if(J.powderCost)manual.push(['Powder',money(J.powderCost)]);
+    J.machLines.forEach(([n,h,r])=>{if(h)manual.push([n,`${r2(h)} hr at ${money(r)} = ${money(h*r)}`])});
+    [['costPermit','Permit'],['costEquip','Equipment rental'],['costEng','Engineering'],['costOther','Other outsource']].forEach(([k,l])=>{if(num(JOB[k]))manual.push([l,money(num(JOB[k]))])});
+    return {scope:proposalText(J),note:workText(J),materials:[...mats.values()],labor,manual};
+  }};
 </script>
 
 </body></html>

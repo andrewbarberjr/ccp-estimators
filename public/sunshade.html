@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CCP Sunshade Estimator</title>
-<script>window.CCP_APP="sunshade";</script><script src="shim.js"></script>
+<script>window.CCP_APP="sunshade";</script><script src="shim.js"></script><script src="squarecoil.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -652,5 +652,26 @@ render();
     render(false);if(!typing)setSync(syncText());
   },()=>{pbShared=false;setSync('Shared price list is not available right now. Changes are kept in this browser.')});
 })();
+
+/* ---------- SquareCoil hand-off (public/squarecoil.js) ---------- */
+window.CCP_SC={app:'sunshade',
+  crew:()=>num(S.install.crew)||1,
+  job:()=>({no:JOB.no,name:JOB.name}),
+  setJob:(no,name)=>{JOB.no=no||'';if(name&&!JOB.name)JOB.name=name;save();render(false)},
+  data:()=>{
+    const J=calcJob(),mats=new Map(),labor=[];
+    J.items.forEach(c=>{if(!c.area)return;
+      c.mat.forEach(m=>{const key=m.part?'pn:'+m.part:'d:'+m.desc,o=mats.get(key);
+        if(o)o.qty+=m.qty*c.q;else mats.set(key,{key,label:m.desc,qty:m.qty*c.q,unit:m.unit,part:m.part||''})});
+      Object.entries(c.H).forEach(([task,h])=>labor.push({task,hours:h*c.q}))});
+    Object.entries(J.jobHrs).forEach(([task,h])=>labor.push({task,hours:h}));
+    const manual=[['Hardware & sealant ('+Math.round(num(S.hardwarePct)*100)+'% of materials)',money(J.hardware)]];
+    if(J.powderCost)manual.push(['Powder',money(J.powderCost)]);
+    if(J.freight)manual.push(['Freight',money(J.freight)]);
+    if(J.mileage)manual.push(['Mileage',money(J.mileage)]);
+    if(J.lift)manual.push(['Lift truck',`${r2(num(JOB.liftHrs))} hr = ${money(J.lift)}`]);
+    [['costPermit','Permit'],['costEquip','Equipment rental'],['costEng','Engineering'],['costOther','Other outsource']].forEach(([k,l])=>{if(num(JOB[k]))manual.push([l,money(num(JOB[k]))])});
+    return {scope:proposalText(J),note:workText(J),materials:[...mats.values()],labor,manual};
+  }};
 </script>
 </body></html>

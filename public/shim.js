@@ -14,7 +14,7 @@
 .ccp-tabs .sp{flex:1}
 .ccp-tabs button{background:transparent;color:#c9d4df;border:1px solid rgba(255,255,255,.3);border-radius:6px;font:500 13px Barlow,system-ui,sans-serif;padding:5px 10px;margin:6px 0;cursor:pointer}
 .ccp-tabs button.on{color:#fff;border-color:#d9692b}
-.ccp-pin{position:fixed;inset:0;background:rgba(10,20,30,.55);display:flex;align-items:center;justify-content:center;z-index:50}
+.ccp-pin{position:fixed;inset:0;background:rgba(10,20,30,.55);display:flex;align-items:center;justify-content:center;z-index:70}
 .ccp-pin form{background:#fff;color:#14222e;border-radius:10px;padding:20px;width:min(340px,92vw);font:15px Barlow,system-ui,sans-serif}
 .ccp-pin h4{margin:0 0 6px;font:700 18px "Barlow Condensed",sans-serif;text-transform:uppercase}
 .ccp-pin input{width:100%;font:18px "IBM Plex Mono",monospace;padding:8px;margin:8px 0;border:1px solid #d7dee4;border-radius:6px}
@@ -89,6 +89,7 @@
     }
   });
   window.claude = {use: async n => n === "db" ? {doc} : null};
+  window.ccpPin = {get: getPin, ask: askPin, clear: () => { setPin(""); if (window.__ccpPinLabel) window.__ccpPinLabel(); }};
 })();
 
 // ---- Eastern Metal price request: one table, copied as a real table for Outlook (plain text as fallback) ----

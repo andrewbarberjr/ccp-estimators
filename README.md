@@ -17,9 +17,18 @@ Coastal Canvas Products estimators on one site, with a tab for each:
 
 ## Netlify settings
 - Environment variable `ADMIN_PIN` (secret, functions scope): the PIN for price changes.
+- Environment variable `SQUARECOIL_API_KEY` (secret, functions scope): the SquareCoil read/write API key, for the SquareCoil button.
 - Site protection: the team password (Site configuration, Access & security, Visitor access).
 - Forms: form detection on (for `pricebook-snapshot`).
 
 ## Local check
 `npm install`, then `ADMIN_PIN=1234 node devserver.mjs` serves the site at http://localhost:8898
 with in-memory storage.
+
+## SquareCoil (`public/squarecoil.js`, `netlify/lib/squarecoil.mjs`)
+The **SquareCoil** button next to New job, on both estimators:
+- **Job**: find the SquareCoil job by number or name, or create it (find the SquareCoil customer or add a new one, which syncs to QuickBooks; job name, address, salesperson, PM). The job number goes into the Job # box.
+- **Estimate**: the proposal text goes in as the estimate scope (new estimate, replace, or add to the end of an existing one).
+- **Materials and labor** go in as estimate lines that SquareCoil prices from its own catalog and labor rates. Labor: fabrication to Frame Bend / Cut / Weld / Grind, shop pan install to Frame Pan Install / Clean / Check / Inspect, powder coat and color match to Powder-coat, final check to Frame / Powder - Pack / Wrap / Crate, field install and drive as crew hours (man-hours divided by crew size) on the 2 or 3 man rates. *Remove the estimate's current material and labor lines first* avoids doubling up on a re-send.
+- **Material links**: each estimator material links to a SquareCoil catalog item, shared per estimator in Blobs `scmap/<app>` (changing a link needs the admin PIN). Materials with an Eastern part number offer the SquareCoil item with that code. Sticks convert to feet when SquareCoil prices the item by the foot (a 24' stick = 24 ft). Unlinked materials are listed in the note, not sent.
+- **Work order** posts as a note on the SquareCoil job, with the dollar items to enter by hand (hardware & sealant, powder, freight, mileage, lift truck, permit, equipment, engineering, other).

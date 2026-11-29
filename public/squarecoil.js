@@ -1,0 +1,277 @@
+// SquareCoil panel for the CCP estimators (canopy and sunshade).
+// The page sets window.CCP_SC = {app, crew(), data(), job(), setJob(no, name)}; data() returns
+// {scope, note, materials: [{key, label, qty, unit, part}], labor: [{task, hours}], manual: [[label, value]]}.
+// Find or create the SquareCoil job, then send: the proposal text as the estimate scope, materials and
+// labor as estimate lines (SquareCoil prices them from its catalog and labor rates), and the work order
+// as a note on the job, with the dollar items that have to be entered in SquareCoil by hand.
+(() => {
+  const RATES = {
+    frame: {id: "5373ab50-7e47-5068-920d-61848a5dd54e", label: "Frame Bend / Cut / Weld / Grind"},
+    pan: {id: "2eae577e-4ba8-5800-8baa-9f135036e28a", label: "Frame Pan Install / Clean / Check / Inspect"},
+    powder: {id: "df0f567c-05e8-5294-bbcd-1c8e542c7a07", label: "Powder-coat"},
+    pack: {id: "8104c3ca-a0b8-51d9-9a3b-ea5669a68deb", label: "Frame / Powder - Pack / Wrap / Crate"},
+    install1: {id: "77c00df1-47b1-51e4-b894-e05df0c3ad79", label: "Install Shop / 1 person"},
+    install2: {id: "aa29602b-764e-50e2-98fd-227a54a507a4", label: "Install 2 man crew"},
+    install3: {id: "36af9be5-c011-5de7-833f-3796be6ec6e9", label: "Install 3 man crew"},
+    drive2: {id: "f880c1b3-c7d7-598e-b22d-b04dc98cd5f8", label: "Load / Drive 2 man"},
+    drive3: {id: "beefc092-d0f4-5d3e-90e0-e1ee4ad36e9d", label: "Load / Drive 3 man"}};
+  // Which SquareCoil department an estimator labor task goes to. Install and drive are man-hours,
+  // sent as crew hours on the crew rate.
+  const deptOf = t => /drive/i.test(t) ? "drive" : /field|install \(man/i.test(t) && !/shop/i.test(t) ? "install"
+    : /powder|color/i.test(t) ? "powder" : /pans? install \(shop\)/i.test(t) ? "pan" : /final check|label|pack/i.test(t) ? "pack" : "frame";
+
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
+  const r2 = n => Math.round(n * 100) / 100;
+  async function api(method, path, body, pin){
+    let r;
+    try { r = await fetch(path, {method, credentials: "same-origin", headers: {...(body ? {"content-type": "application/json"} : {}), ...(pin ? {"x-ccp-pin": pin} : {})}, body: body ? JSON.stringify(body) : undefined}); }
+    catch (e) { throw new Error("No connection. Try again."); }
+    let j = {}; try { j = await r.json(); } catch (e) {}
+    if (!r.ok) throw Object.assign(new Error(j.error || `The site answered ${r.status}.`), {status: r.status});
+    return j;
+  }
+  // SquareCoil units per estimator unit: a 24' stick is 24 ft when SquareCoil prices it by the foot.
+  const autoFactor = (unit, uom) => { const m = String(unit || "").match(/(\d+(?:\.\d+)?)'\s*stick/i); return m && /foot|ft/i.test(uom || "") ? +m[1] : 1; };
+
+  const css = `.ccpsc{position:fixed;inset:0;background:rgba(10,20,30,.55);display:flex;align-items:flex-start;justify-content:center;z-index:60;overflow:auto;padding:24px 8px}
+.ccpsc .box{background:#fff;color:#14222e;border-radius:10px;padding:18px 20px;width:min(780px,96vw);font:15px Barlow,system-ui,sans-serif;line-height:1.4}
+.ccpsc h4{margin:0 0 4px;font:700 20px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.02em}
+.ccpsc h5{margin:16px 0 6px;font:700 15px "Barlow Condensed",sans-serif;text-transform:uppercase;color:#1b3a52}
+.ccpsc .hint{color:#5b6b78;font-size:13px}.ccpsc .err{color:#b33a2e}.ccpsc .ok{color:#2f7d4f}
+.ccpsc input,.ccpsc select,.ccpsc textarea{font:inherit;padding:6px 8px;border:1px solid #d7dee4;border-radius:6px;background:#f8fafb;color:#14222e;box-sizing:border-box;max-width:100%}
+.ccpsc textarea{width:100%;font:13px "IBM Plex Mono",monospace}
+.ccpsc button{border:1px solid #d7dee4;background:#fff;border-radius:6px;padding:6px 11px;font:inherit;cursor:pointer;color:#14222e}
+.ccpsc button.p{background:#d9692b;border-color:#d9692b;color:#fff}.ccpsc button.l{border:0;background:none;color:#1b3a52;text-decoration:underline;padding:0 2px}
+.ccpsc button:disabled{opacity:.55;cursor:default}
+.ccpsc .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.ccpsc .row>*{min-width:0}
+.ccpsc .pick{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;margin:3px 0}
+.ccpsc table{width:100%;border-collapse:collapse;font-size:13.5px}.ccpsc td{border-top:1px solid #e6ebef;padding:4px 6px;vertical-align:top}.ccpsc td.n{text-align:right;white-space:nowrap}
+.ccpsc .card{border:1px solid #d7dee4;border-radius:8px;padding:10px 12px;margin-top:6px}
+.ccpsc .miss{color:#b33a2e;font-weight:600}
+.ccpsc label.row{display:flex;flex-wrap:nowrap;gap:8px;align-items:center;margin:0}.ccpsc input[type=checkbox]{width:auto;flex:0 0 auto;margin:0}`;
+
+  let C = null, MAP = {mat: {}}, members = null, ests = [], data = null, rows = [], cust = null, root = null;
+  const $ = s => root.querySelector(s);
+  const jobNo = () => { const j = C.job(); return /^\d{4,8}$/.test(String(j.no || "").trim()) ? String(j.no).trim() : ""; };
+
+  function open(){
+    C = window.CCP_SC; if (!C) return;
+    if (!document.getElementById("ccpscCss")) { const st = document.createElement("style"); st.id = "ccpscCss"; st.textContent = css; document.head.appendChild(st); }
+    root = document.createElement("div"); root.className = "ccpsc";
+    root.innerHTML = `<div class="box" role="dialog" aria-label="SquareCoil"><div class="row" style="justify-content:space-between"><h4>SquareCoil</h4><button type="button" id="scX">Close</button></div>
+      <div id="scJob"></div><div id="scSend"></div></div>`;
+    document.body.appendChild(root);
+    root.addEventListener("click", e => { if (e.target === root) close(); });
+    $("#scX").onclick = close;
+    drawJob();
+  }
+  function close(){ if (root) root.remove(); root = null; }
+
+  // ---------- job: find or create ----------
+  function drawJob(){
+    const no = jobNo(), el = $("#scJob");
+    if (no) {
+      el.innerHTML = `<h5>SquareCoil job</h5><div class="row"><b>Job ${esc(no)}</b><span>${esc(C.job().name || "")}</span><button type="button" class="l" id="scChange">Use a different job</button></div>`;
+      $("#scChange").onclick = () => { C.setJob("", C.job().name); drawJob(); };
+      drawSend();
+      return;
+    }
+    $("#scSend").innerHTML = "";
+    el.innerHTML = `<h5>SquareCoil job</h5><div class="hint">Find the job in SquareCoil, or create it here.</div>
+      <div class="row" style="margin-top:6px"><input id="scQ" placeholder="Job # or name" value="${esc(C.job().name || "")}" style="flex:1"><button type="button" id="scFind">Find</button></div>
+      <div id="scFound"></div>
+      <div class="card" id="mk"><div class="row" style="justify-content:space-between"><b>Not in SquareCoil yet?</b><button type="button" class="l" id="mkOpen">Create the SquareCoil job</button></div><div id="mkBody" hidden></div></div>`;
+    const find = async () => {
+      const q = $("#scQ").value.trim(), out = $("#scFound"); if (!q) return;
+      out.innerHTML = `<div class="hint">Searching SquareCoil...</div>`;
+      try {
+        const r = await api("GET", "/api/sc/projects?q=" + encodeURIComponent(q)), ps = r.projects || [];
+        out.innerHTML = ps.length ? "" : `<div class="hint">No SquareCoil job matches. Create it below.</div>`;
+        for (const p of ps) {
+          const b = document.createElement("button"); b.type = "button"; b.className = "pick";
+          b.innerHTML = `<span><b>${esc(p.displayId)}</b> · ${esc(p.name || p.customer)}</span><span class="hint">${esc([p.customer, p.status, [p.city, p.state].filter(Boolean).join(", ")].filter(Boolean).join(" · "))}</span>`;
+          b.onclick = () => { C.setJob(p.displayId, C.job().name || p.name); drawJob(); };
+          out.appendChild(b);
+        }
+      } catch (e) { out.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+    };
+    $("#scFind").onclick = find;
+    $("#scQ").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); find(); } };
+    $("#mkOpen").onclick = () => { const b = $("#mkBody"); b.hidden = !b.hidden; if (!b.hidden && !b.innerHTML) drawCreate(); };
+  }
+  async function drawCreate(){
+    const b = $("#mkBody"); cust = null;
+    b.innerHTML = `<label class="hint">Customer</label><div class="row"><input id="mkCq" placeholder="Customer name" style="flex:1"><button type="button" id="mkCgo">Find</button></div>
+      <div id="mkClist"></div><div id="mkCpick" class="hint"></div>
+      <div id="mkNew" hidden><div class="hint">New customer. It's added to SquareCoil and syncs to QuickBooks.</div>
+        <div class="row"><input id="mkNn" placeholder="Customer name, as it should read in SquareCoil and QuickBooks" style="flex:1 1 100%"><input id="mkNe" type="email" placeholder="Email" style="flex:1"><input id="mkNp" type="tel" placeholder="Phone" style="flex:1"></div></div>
+      <label class="hint">Job name</label><input id="mkName" style="width:100%" value="${esc(C.job().name || "")}">
+      <label class="hint">Job address</label><input id="mkSt" placeholder="Street" style="width:100%">
+      <div class="row" style="margin-top:6px"><input id="mkCity" placeholder="City" style="flex:2"><input id="mkState" placeholder="State" style="flex:1"><input id="mkZip" placeholder="Zip" style="flex:1"></div>
+      <div class="row" style="margin-top:6px"><label class="hint" style="flex:1">Salesperson<br><select id="mkSales" style="width:100%"></select></label><label class="hint" style="flex:1">PM<br><select id="mkPm" style="width:100%"></select></label></div>
+      <div id="mkSum" class="hint" style="margin-top:6px"></div>
+      <div class="row" style="margin-top:6px"><button type="button" class="p" id="mkGo">Create job</button><span id="mkMsg" class="hint"></span></div>`;
+    const sum = () => { const s = $("#mkSales").selectedOptions[0];
+      $("#mkSum").textContent = !cust ? "Find the customer first, or pick New customer." : `Creates SquareCoil job "${$("#mkName").value.trim() || "(name needed)"}" for ${cust.isNew ? "new customer " + ($("#mkNn").value.trim() || "(name needed)") : cust.name}, salesperson ${s && s.value ? s.textContent : "(pick one)"}.${cust.isNew ? " The new customer also goes to QuickBooks." : ""}`; };
+    const pickC = c => { cust = c; $("#mkClist").innerHTML = ""; $("#mkNew").hidden = !c.isNew; if (c.isNew && !$("#mkNn").value) $("#mkNn").value = $("#mkCq").value.trim();
+      $("#mkCpick").textContent = c.isNew ? "" : "Customer: " + c.name + (c.city ? " · " + [c.city, c.state].filter(Boolean).join(", ") : ""); sum(); };
+    const findC = async () => {
+      const q = $("#mkCq").value.trim(), out = $("#mkClist"); if (!q) return; out.innerHTML = `<div class="hint">Searching SquareCoil customers...</div>`;
+      try {
+        const cs = (await api("GET", "/api/sc/customers?q=" + encodeURIComponent(q))).customers || []; out.innerHTML = "";
+        for (const c of cs) { const x = document.createElement("button"); x.type = "button"; x.className = "pick";
+          x.innerHTML = `<span>${esc(c.name)}${c.onHold ? " (on hold)" : ""}</span><span class="hint">${esc([[c.city, c.state].filter(Boolean).join(", "), c.phone || c.email].filter(Boolean).join(" · "))}</span>`;
+          x.onclick = () => pickC(c); out.appendChild(x); }
+        const n = document.createElement("button"); n.type = "button"; n.textContent = "New customer"; n.onclick = () => pickC({isNew: true}); out.appendChild(n);
+        if (!cs.length) out.insertAdjacentHTML("afterbegin", `<div class="hint">No SquareCoil customer matches. Try a shorter name, or pick New customer.</div>`);
+      } catch (e) { out.innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+    };
+    $("#mkCgo").onclick = findC; $("#mkCq").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); findC(); } };
+    for (const id of ["#mkName", "#mkNn"]) $(id).oninput = sum;
+    try {
+      if (!members) members = (await api("GET", "/api/sc/members")).members || [];
+      $("#mkSales").innerHTML = `<option value="">Pick the salesperson</option>` + members.filter(m => m.sales).map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join("");
+      $("#mkPm").innerHTML = `<option value="">No PM yet</option>` + members.filter(m => m.pm).map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join("");
+    } catch (e) { $("#mkMsg").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+    $("#mkSales").onchange = sum; sum();
+    $("#mkGo").onclick = async () => {
+      const msg = $("#mkMsg"), btn = $("#mkGo");
+      if (!cust) { msg.textContent = "Find the customer first, or pick New customer."; return; }
+      if (cust.isNew && !$("#mkNn").value.trim()) { msg.textContent = "Type the new customer's name."; return; }
+      if (!$("#mkName").value.trim()) { msg.textContent = "Give the job a name."; return; }
+      if (!$("#mkSales").value) { msg.textContent = "Pick the salesperson."; return; }
+      const body = {name: $("#mkName").value.trim(), street: $("#mkSt").value, city: $("#mkCity").value, state: $("#mkState").value, zip: $("#mkZip").value,
+        salespersonId: $("#mkSales").value, projectManagerId: $("#mkPm").value || undefined};
+      if (cust.isNew) body.newCustomer = {name: $("#mkNn").value.trim(), email: $("#mkNe").value, phone: $("#mkNp").value}; else body.customerId = cust.id;
+      btn.disabled = true; msg.textContent = "Making the job in SquareCoil...";
+      try { const r = await api("POST", "/api/sc/job", body); C.setJob(r.displayId, body.name); drawJob();
+        $("#scJob").insertAdjacentHTML("beforeend", `<div class="ok">Made SquareCoil job ${esc(r.displayId)}${r.newCustomer ? " with the new customer" : ""}. Add contacts in SquareCoil if you need them.</div>`); }
+      catch (e) { msg.innerHTML = `<span class="err">${esc(e.message)} Check SquareCoil before trying again, so the job isn't made twice.</span>`; btn.disabled = false; }
+    };
+  }
+
+  // ---------- send ----------
+  async function drawSend(){
+    const el = $("#scSend"), no = jobNo();
+    el.innerHTML = `<div class="hint" style="margin-top:10px">Loading the job's estimates...</div>`;
+    try {
+      const [r, map] = await Promise.all([api("GET", "/api/sc/estimates?jobNo=" + no), api("GET", "/api/sc/map/" + C.app)]);
+      MAP = map && map.mat ? map : {mat: {}};
+      if (r.closed) { el.innerHTML = `<div class="err" style="margin-top:10px">SquareCoil job ${esc(no)} is closed or did not sell. Reopen it in SquareCoil to send to it.</div>`; return; }
+      ests = r.estimates || [];
+    } catch (e) { el.innerHTML = `<div class="err" style="margin-top:10px">${esc(e.message)}</div>`; return; }
+    data = C.data();
+    el.innerHTML = `<h5>Estimate</h5>
+      <div class="row"><label class="hint">Where it goes</label><select id="scPick" style="flex:1">${[`<option value="new">New estimate on job ${esc(no)}</option>`]
+        .concat(ests.flatMap(e => [`<option value="replace:${e.id}">Replace the scope on ${esc(e.displayId)}${e.length ? "" : " (empty now)"}</option>`].concat(e.length ? [`<option value="append:${e.id}">Add to the end of the scope on ${esc(e.displayId)}</option>`] : []))).join("")}</select></div>
+      <div id="scOld" class="hint" style="white-space:pre-wrap;max-height:6em;overflow:auto;margin-top:4px"></div>
+      <label class="hint" style="display:block;margin-top:6px">Scope (the proposal text; edit before sending if you need to)</label>
+      <textarea id="scText" rows="10">${esc(data.scope)}</textarea>
+      <h5>Materials and labor</h5>
+      <label class="row"><input type="checkbox" id="scLinesOn" checked> Add these as estimate lines</label>
+      <div id="scLines"></div>
+      <label class="row" id="scClearRow" hidden style="margin-top:4px"><input type="checkbox" id="scClear"> Remove the estimate's current material and labor lines first</label>
+      <h5>Work order</h5>
+      <label class="row"><input type="checkbox" id="scNoteOn" checked> Post the work order as a note on the job, with the items to enter by hand</label>
+      <details style="margin-top:4px"><summary class="hint">Show the note</summary><textarea id="scNote" rows="10"></textarea></details>
+      <div class="row" style="margin-top:12px"><button type="button" class="p" id="scGo">Send to SquareCoil</button><span id="scMsg" class="hint"></span></div>`;
+    const pick = $("#scPick");
+    pick.onchange = () => { const [mode, id] = pick.value.split(":"), e = ests.find(x => x.id === id);
+      $("#scClearRow").hidden = mode === "new"; if (mode === "new") $("#scClear").checked = false;
+      $("#scOld").textContent = e ? (mode === "replace" ? `This replaces what ${e.displayId} says now:\n` : `${e.displayId} says now, and the scope goes after it:\n`) + (e.description || "(empty)") + (e.length > e.description.length ? " ..." : "") : ""; };
+    pick.onchange();
+    $("#scLinesOn").onchange = () => { $("#scLines").hidden = !$("#scLinesOn").checked; };
+    drawLines();
+    $("#scGo").onclick = send;
+  }
+  function buildRows(){
+    const crew = Math.max(1, Math.round(+C.crew() || 1)), div = crew >= 3 ? 3 : crew;
+    rows = [];
+    for (const m of data.materials) {
+      if (!(m.qty > 0)) continue;
+      const link = MAP.mat[m.key] || null, f = link ? (+link.factor || 1) : 1;
+      rows.push({...m, link, scQty: r2(m.qty * f)});
+    }
+    const lab = {};
+    for (const l of data.labor) { if (!(l.hours > 0)) continue; const d = deptOf(l.task); lab[d] = (lab[d] || 0) + l.hours; }
+    const order = ["frame", "pan", "powder", "pack", "install", "drive"];
+    for (const d of order) { if (!lab[d]) continue;
+      const k = d === "install" ? (crew >= 3 ? "install3" : crew === 2 ? "install2" : "install1") : d === "drive" ? (crew >= 3 ? "drive3" : "drive2") : d;
+      const h = d === "install" || d === "drive" ? lab[d] / div : lab[d];
+      if (r2(h) > 0) rows.push({labor: true, label: RATES[k].label, rate: RATES[k], scQty: r2(h), unit: "hr", man: d === "install" || d === "drive" ? r2(lab[d]) : 0}); }
+  }
+  function drawLines(){
+    buildRows();
+    const box = $("#scLines"), miss = rows.filter(r => !r.labor && !r.link);
+    box.innerHTML = `<table>${rows.map((r, i) => r.labor
+      ? `<tr><td>Labor: ${esc(r.label)}</td><td class="n">${r.scQty} hr${r.man ? ` <span class="hint">(${r.man} man-hrs)</span>` : ""}</td><td></td></tr>`
+      : `<tr><td>${esc(r.label)}${r.part ? ` <span class="hint">${esc(r.part)}</span>` : ""}</td><td class="n">${r2(r.qty)} ${esc(r.unit)}</td>
+         <td>${r.link ? `${esc(r.link.label)}${(+r.link.factor || 1) !== 1 ? ` <span class="hint">(= ${r.scQty}${/stick/i.test(r.unit) ? " ft" : ""} in SquareCoil)</span>` : ""} <button type="button" class="l" data-lk="${i}">Change</button>`
+           : `<span class="miss">no SquareCoil item, not sent</span> <button type="button" class="l" data-lk="${i}">Link</button><span data-sug="${i}"></span>`}
+           <div data-lkbox="${i}" hidden></div></td></tr>`).join("")}</table>`
+      + (miss.length ? `<div class="hint" style="margin-top:4px">${miss.length} material${miss.length > 1 ? "s" : ""} not linked yet. Link them once and every estimate after uses the link. Linking needs the admin PIN.</div>` : "")
+      + `<div class="hint" style="margin-top:4px">SquareCoil prices every line from its own catalog and labor rates.</div>`;
+    box.querySelectorAll("[data-lk]").forEach(b => b.onclick = () => linkBox(+b.dataset.lk));
+    // suggest SquareCoil items whose code is the Eastern part number
+    rows.forEach(async (r, i) => {
+      if (r.labor || r.link || !r.part) return;
+      try { const ms = (await api("GET", "/api/sc/materials?q=" + encodeURIComponent(r.part))).materials || [], hit = ms.find(x => String(x.code).trim() === r.part);
+        const s = box.querySelector(`[data-sug="${i}"]`); if (!hit || !s) return;
+        s.innerHTML = ` <button type="button" class="l">Use ${esc(hit.code)} · ${esc(hit.description.replace(/\s+/g, " "))}</button>`;
+        s.querySelector("button").onclick = () => saveLink(r, hit);
+      } catch (e) {}
+    });
+    const note = data.note + (data.manual.length ? `\n\nENTER IN SQUARECOIL BY HAND\n${data.manual.map(([l, v]) => `  ${l}: ${v}`).join("\n")}` : "")
+      + (miss.length ? `\n\nMATERIALS NOT ON THE ESTIMATE (no SquareCoil item linked)\n${miss.map(r => `  ${r.label}${r.part ? " " + r.part : ""}: ${r2(r.qty)} ${r.unit}`).join("\n")}` : "");
+    $("#scNote").value = `${C.app === "canopy" ? "Canopy" : "Sunshade"} estimator, sent ${new Date().toLocaleString()}.\n\n` + note;
+  }
+  function linkBox(i){
+    const r = rows[i], b = root.querySelector(`[data-lkbox="${i}"]`); b.hidden = !b.hidden; if (b.hidden) return;
+    b.innerHTML = `<div class="row" style="margin-top:4px"><input data-q value="${esc(r.part || r.label)}" style="flex:1"><button type="button" data-go>Find</button>${r.link ? `<button type="button" class="l" data-un>Unlink</button>` : ""}</div><div data-res class="hint"></div>`;
+    const go = async () => { const out = b.querySelector("[data-res]"); out.textContent = "Searching SquareCoil...";
+      try { const ms = (await api("GET", "/api/sc/materials?q=" + encodeURIComponent(b.querySelector("[data-q]").value.trim()))).materials || [];
+        out.innerHTML = ms.length ? "" : "Nothing in SquareCoil matches. Try a shorter word, or add the item in SquareCoil first.";
+        for (const x of ms) { const d = document.createElement("div"); d.className = "row"; d.style.margin = "2px 0";
+          d.innerHTML = `<button type="button">Use</button><span>${esc(x.code || "")} · ${esc(x.description)}${x.cost ? ` · $${esc(x.cost)} / ${esc(x.costUom || "")}` : ""}</span>`;
+          d.querySelector("button").onclick = () => saveLink(r, x); out.appendChild(d); }
+      } catch (e) { out.innerHTML = `<span class="err">${esc(e.message)}</span>`; } };
+    b.querySelector("[data-go]").onclick = go;
+    b.querySelector("[data-q]").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go(); } };
+    const un = b.querySelector("[data-un]"); if (un) un.onclick = () => saveLink(r, null);
+    go();
+  }
+  async function saveLink(r, x){
+    let pin = window.ccpPin && window.ccpPin.get(); if (!pin && window.ccpPin) pin = await window.ccpPin.ask();
+    if (!pin) { $("#scMsg").textContent = "Linking items needs the admin PIN."; return; }
+    const next = {mat: {...MAP.mat}};
+    next.mat[r.key] = x ? {id: x.id, label: `${x.code ? x.code + " · " : ""}${String(x.description).replace(/\s+/g, " ").trim()}`, factor: autoFactor(r.unit, x.costUom)} : null;
+    try { await api("PUT", "/api/sc/map/" + C.app, next, pin); MAP = next; drawLines(); $("#scMsg").textContent = x ? "Linked. Saved for everyone." : "Unlinked."; }
+    catch (e) { if (e.status === 403 && window.ccpPin) window.ccpPin.clear(); $("#scMsg").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  }
+  async function send(){
+    const msg = $("#scMsg"), btn = $("#scGo"), text = $("#scText").value.trim();
+    if (!text) { msg.textContent = "The scope is empty."; return; }
+    const [mode, estimateId] = $("#scPick").value.split(":"), withLines = $("#scLinesOn").checked;
+    const lines = withLines ? rows.filter(r => r.labor || r.link).map(r => r.labor ? {kind: "labor", laborRateId: r.rate.id, quantity: r.scQty} : {kind: "material", materialId: r.link.id, quantity: r.scQty}) : [];
+    btn.disabled = true; msg.textContent = "Sending to SquareCoil...";
+    try {
+      const r = await api("POST", "/api/sc/send", {jobNo: jobNo(), mode, estimateId, text, lines, clearLines: mode !== "new" && $("#scClear").checked, note: $("#scNoteOn").checked ? $("#scNote").value : ""});
+      const parts = [];
+      if (r.cleared) parts.push(`${r.cleared} old line${r.cleared === 1 ? "" : "s"} removed`);
+      if (r.sent) parts.push(`${r.sent} material and labor line${r.sent === 1 ? "" : "s"} added`);
+      if (r.failed) parts.push(`${r.failed} line${r.failed === 1 ? "" : "s"} didn't go, check the estimate in SquareCoil`);
+      if ($("#scNoteOn").checked) parts.push(r.noted ? "work order posted as a job note" : "the work order note didn't post");
+      msg.innerHTML = `<span class="ok">Sent. ${mode === "new" ? `New estimate ${esc(r.estimate || "")}` : `Estimate ${esc(r.estimate)}`} on job ${esc(r.displayId)}${parts.length ? ": " + esc(parts.join("; ")) : ""}.</span>`;
+      ests = (await api("GET", "/api/sc/estimates?jobNo=" + jobNo())).estimates || ests;
+    } catch (e) { msg.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+    finally { btn.disabled = false; }
+  }
+
+  function addButton(){
+    const nj = document.getElementById("newJob"); if (!nj || document.getElementById("scOpen")) return;
+    const b = document.createElement("button"); b.className = nj.className; b.id = "scOpen"; b.type = "button"; b.textContent = "SquareCoil";
+    b.setAttribute("style", nj.getAttribute("style") || ""); b.onclick = open; nj.parentNode.insertBefore(b, nj);
+  }
+  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", addButton) : addButton();
+  window.ccpSquareCoil = {open};
+})();
