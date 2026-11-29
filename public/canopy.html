@@ -633,7 +633,7 @@ function easternRequest(){
     const stock=/24' stick/.test(unit)?"24'":'',priced=/per ft/.test(unit)?'per ft':/each/.test(unit)?'each':/stick/.test(unit)?'per stick':unit;
     const ph=!STAMPS[k]&&PRICES[k]===DEFAULT_PRICES[k];
     return {pn:PART[k]||'',item:PART[k]?item.replace(PART[k],'').trim():item,stock,unit:priced,last:ph?0:num(PRICES[k]),date:STAMPS[k]||''}});
-  rows.push({pn:'',item:'3/8" aluminum plate, 4\' x 8\' sheet (wall, splice and cantilever plates)',stock:'',unit:'per sheet',last:0,date:''});
+  rows.push({pn:'',item:'4\' x 8\' x 3/8" aluminum plate (wall plates, splice plates and hanger eyes)',stock:'',unit:'per sheet',last:0,date:''});
   return [{title:'METAL CANOPIES',quote:META.quoteNo?('#'+META.quoteNo+(META.quoteDate?', '+META.quoteDate:'')):'',rows}];
 }
 function renderOut(J){
