@@ -8,7 +8,10 @@ const APPS = new Set(["canopy", "sunshade"]);
 const MAX_JSON = 256 * 1024;
 const json = (d, s = 200) => new Response(JSON.stringify(d), {status: s, headers: {"content-type": "application/json", "cache-control": "no-store"}});
 const bad = (msg, s = 400) => json({error: msg}, s);
-const pinOk = (req, env) => { const want = env("ADMIN_PIN"); return !!want && (req.headers.get("x-ccp-pin") || "") === String(want); };
+// The PIN is compared ignoring letter case and surrounding spaces, so a phone keyboard's capitals or a
+// space pasted into the Netlify setting don't lock people out.
+const normPin = v => String(v == null ? "" : v).trim().toLowerCase();
+const pinOk = (req, env) => { const want = normPin(env("ADMIN_PIN")); return !!want && normPin(req.headers.get("x-ccp-pin")) === want; };
 
 async function readJson(req){
   const t = await req.text();
