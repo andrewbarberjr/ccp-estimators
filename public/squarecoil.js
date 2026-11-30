@@ -57,7 +57,15 @@
     "pn:10-61-360": L("48a0b9c2-6962-47a6-b6dc-9c75da82184f", "10-61-360 · 1/4 x 5 Flat Bar", 12),
     "pn:10-61-365": L("b19fa051-81b7-47e9-9259-00926a733fd8", "10-61-365 · 1/4 x 6 Flat Bar", 12),
     "pn:10-61-366": L("9c5153aa-8824-4403-8106-2e95fc8c0c43", "10-61-366 · 1/4 x 7 Flat Bar", 12),
-    "pn:10-61-370": L("9a5099fc-294c-4bf5-ba1d-e70320d43653", "10-61-370 · 1/4 x 8 Flat Bar", 12)};
+    "pn:10-61-370": L("9a5099fc-294c-4bf5-ba1d-e70320d43653", "10-61-370 · 1/4 x 8 Flat Bar", 12),
+    // Same wall plates and tie-back parts as the canopy (rod and yoke-end conversions come from ITEM_FACTORS).
+    ...plateLinks,
+    "d:1\" Sch 40 pipe": L("43337db8-1c1c-575b-9555-c52598722899", "11025 · 1\" Sch40 Pipe 20' MF 6063T52"),
+    "d:3/8\" steel threaded rod": {id: "588fce9a-6093-4a9c-945f-234b8072726b", label: "140000 · 3/8\" Stainless Steel Threaded Rod"},
+    "d:Clevis": {id: "a30b3d7f-1a38-511f-9b6e-bcfce66d69bd", label: "YA012000 · Yoke Ends (pair) L and R"},
+    "d:Hanger tab": L("b1f46408-dc8c-47ea-b080-bf71ee14197d", "140001 · Metal Canopy Hanger tab"),
+    "d:1/2\" self-tapping blade screws": L("6800de01-eae4-4b14-a167-284585eafc31", "10330 · 1/2\" Self-Tapping Screw"),
+    "d:2 x 8 x 1/8 rect tube": L("fca107f7-7ea1-5737-a4dc-e50a151acfe9", "11490 · 2x8x.125 Rect. Tube 24' MF 6063T52", 24)};
   const DEFAULT_LINKS = {
     canopy: {...lagLinks, ...plateLinks, ...anchorLinks, ...canopyMore,
       "pn:56-63-033": stick("8a322b9b-c61c-5fa3-b560-05a9ec64282b", "56-63-033 · 4 inch X 6 inch GUTTER FASCIA"),

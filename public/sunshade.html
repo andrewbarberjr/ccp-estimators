@@ -188,8 +188,10 @@ const DEF = {
     {id:"r5",name:"5\" Radius Tube (B&B slat)",pn:"40-63-723",depth:5,stock:24,price:5.365,cut:2,weld:4,screw:4}],
   bars:[{w:4,pn:"10-61-355",price:5.46},{w:5,pn:"10-61-360",price:6.825},{w:6,pn:"10-61-365",price:8.19},{w:7,pn:"10-61-366",price:9.365},{w:8,pn:"10-61-370",price:10.70}],
   barStock:12, outExtra:0,
-  channel:[{id:"c8",name:"2 x 8 channel fascia",price:0,stock:24},{id:"c10",name:"2 x 10 channel fascia",price:0,stock:24}],
-  hw:{wallPlate:0,splicePlate:0,tieback:0,screw:0,screwsPerEnd:2},
+  channel:[{id:"c8",name:"2 x 8 x 1/8 rect tube",price:0,stock:24},{id:"c10",name:"2 x 10 x 1/8 rect tube",price:0,stock:24}],
+  // Wall plates and tie-backs are the metal canopy parts (Andrew, Nov 29 2026): plate by size; a tie-back is a canopy hanger arm
+  // (1" Sch 40 pipe over 3/8" threaded rod, a yoke-end pair, a hanger tab). Blade screws: 1/2" self-tapping, $8.18 per 100 (10330).
+  hw:{plate_4:18,plate_6:26,plate_8:38,pipe1_ft:2.10,rod38_ft:2.53,clevis:14,tab:15,splicePlate:0,screw:0.0818,screwsPerEnd:2},
   anchors:{lag:{name:"3/8\" SS lag (wood frame)",price:0},thru:{name:"SS threaded rod thru-bolt",price:0},wedge:{name:"Wedge anchor (solid masonry)",price:0},epoxy:{name:"Hilti epoxy + threaded rod",price:0}},
   shapes:{straight:{name:"Straight",setup:15,cut:60,drill:2},tapered:{name:"Tapered",setup:15,cut:60,drill:2},curved:{name:"Curved",setup:15,cut:60,drill:2},custom:{name:"Custom (from drawings)",setup:30,cut:60,drill:2}},
   lab:{outConn:15,plateFab:15,tieback:60,assemble:5,finalCheck:10,corner:60,grind:30,chanCut:2,fit:10,spliceJet:10,spliceWeld:30},
@@ -204,7 +206,7 @@ function merge(d,s){if(Array.isArray(d)){if(!Array.isArray(s))return clone(d);re
 function migrate(saved,out){if(saved&&saved.ohMat===undefined)out.margin=33;return out}
 function newItem(over={}){return Object.assign({
   qty:1, width:'', proj:'', style:'outrigger', blade:'b6', orient:'parallel', spacing:8, countOverride:'', secOverride:'', attach:'weld',
-  trim:'none', channel:'c8', support:'cant', shape:'straight', bar:6, supSp:96, supOverride:'', plateSize:'5" x 5" x 3/8"',
+  trim:'none', channel:'c8', support:'cant', shape:'straight', bar:6, supSp:96, supOverride:'', plateSize:'6', plateShape:'Square', plateH:36,
   colorName:'', colorNo:'', fastPC:false,
   side:'', facing:'', locDesc:'',
   mountH:'', obstructions:'', special:'', exterior:'Stucco', construction:'Wood frame', depth:'',
@@ -252,7 +254,8 @@ const fch=id=>S.channel.find(c=>c.id===id)||S.channel[0];
 const SUPPORT={cant:'Cantilever',tie:'Tie-back rods'};
 const LAG_LENS=['3','3.5','4','4.5','5','6','7','8','10','12']; // 3/8" SS lag lengths CCP stocks (Nov 2026)
 const anName=(it,an)=>it.anchor==='lag'?`3/8" x ${it.lagLen||5}" SS lag (wood frame)`:an.name;
-const STYLE={outrigger:'Outrigger (no frame)',framed:'Framed, channel fascia'};
+const STYLE={outrigger:'Outrigger (no frame)',framed:'Framed, rect tube'};
+const PLATE_SIZES=['4','6','8'];
 
 /* first-fit decreasing into stock lengths; pieces longer than stock are split */
 function packSticks(pieces,stock){
@@ -289,6 +292,8 @@ function calcItem(it){
   const trim=(!framed&&it.trim!=='none')?fb(it.trim):null;
   const bar=fbar(it.bar),ch=fch(it.channel),sh=S.shapes[it.shape]||S.shapes.straight,an=S.anchors[it.anchor]||S.anchors.lag;
   const area=W*Pj/144;
+  const psz=PLATE_SIZES.includes(String(it.plateSize))?String(it.plateSize):'6';
+  const tieLen=Math.sqrt(Pj*Pj+num(it.plateH||36)**2);
   const oLen=Pj+num(S.outExtra);
 
   const mat=[],tx=1+num(S.taxPct)/100;
@@ -304,10 +309,14 @@ function calcItem(it){
     if(oLen>num(S.barStock)*12)warn.push(['bad',`Outrigger ${ftin(oLen)} is longer than one ${S.barStock}' flat bar.`])}
   let chSticks=0;
   if(framed){const pc=[];for(let s=0;s<nSec;s++)pc.push({len:secW,name:'Front'},{len:secW,name:'Back'},{len:Pj,name:'Side L'},{len:Pj,name:'Side R'});chSticks=stickLine('Frame',ch.name,'',pc,num(ch.stock),num(ch.price),ch.name)}
-  add('Mounting',`Wall plate with clevis (${it.plateSize})`,plates,'ea',num(S.hw.wallPlate),'','Wall plate with clevis');
-  if(nTie)add('Mounting','Tie-back rod set (canopy tie-back)',nTie,'ea',num(S.hw.tieback),'','Tie-back rod set');
+  add('Mounting',`Wall plate ${psz}" ${(it.plateShape||'Square').toLowerCase()}`,plates,'ea',num(S.hw['plate_'+psz]),'','Wall plate '+psz+'"');
+  if(nTie){
+    add('Tie-backs','1" Sch 40 pipe',r2(nTie*tieLen/12),'ft',num(S.hw.pipe1_ft),'','1" Sch 40 pipe');
+    add('Tie-backs','3/8" steel threaded rod',r2(nTie*(tieLen+6)/12),'ft',num(S.hw.rod38_ft),'','3/8" threaded rod');
+    add('Tie-backs','Clevis',nTie*2,'ea',num(S.hw.clevis),'','Clevis');
+    add('Tie-backs','Hanger tab',nTie,'ea',num(S.hw.tab),'','Hanger tab')}
   if(splices)add('Splice','Splice plate 3/8" alum, water jet',splices*2,'ea',num(S.hw.splicePlate),'','Splice plate');
-  if(it.attach==='screw')add('Fasteners','SS blade screws',blades*pts*num(S.hw.screwsPerEnd),'ea',num(S.hw.screw),'','SS blade screws');
+  if(it.attach==='screw')add('Fasteners','1/2" self-tapping blade screws',blades*pts*num(S.hw.screwsPerEnd),'ea',num(S.hw.screw),'','Blade screws');
   add('Fasteners',anName(it,an),anchors,'ea',num(an.price),'',an.name);
   const matBase=mat.reduce((s,m)=>s+m.ext,0);
 
@@ -330,7 +339,7 @@ function calcItem(it){
   if(Pj>num(S.projMax))warn.push(['bad',`Projection ${ftin(Pj)} is over the ${ftin(num(S.projMax))} max.`]);
   if(par&&sp<num(bl.depth))warn.push(['warn',`Blade spacing ${sp}" is tighter than the blade (${bl.depth}"). Blades will overlap.`]);
   if(nSec>1)warn.push(['warn',`Width over ${ftin(secMax)}. Built in ${nSec} sections of ${ftin(r2(secW))}${framed?` with ${splices} splice${splices>1?'s':''}`:''}.`]);
-  return {it,q,W,Pj,area,warn,missing,bl,bar,ch,sh,an,trim,framed,nSec,autoSec,secW,nSup,autoSup,totSup,perSec,autoCount,blades,bLen,pts,nOut,nTie,plates,anchors,splices,oLen,bSticks,trimSticks,barSticks,chSticks,mat,matBase,H,hrs,cutGroups};
+  return {it,q,W,Pj,area,psz,tieLen,warn,missing,bl,bar,ch,sh,an,trim,framed,nSec,autoSec,secW,nSup,autoSup,totSup,perSec,autoCount,blades,bLen,pts,nOut,nTie,plates,anchors,splices,oLen,bSticks,trimSticks,barSticks,chSticks,mat,matBase,H,hrs,cutGroups};
 }
 function calcJob(){
   const items=JOB.items.map(calcItem);
@@ -388,7 +397,7 @@ function renderForm(){
     ${F('proj','Projection (in)','number','min="1" step="0.25"',ftin(num(it.proj)))}
     ${F('secOverride','Sections','number','min="1" step="1" placeholder="'+c.autoSec+'"','Auto '+c.autoSec+'. Override to cut less drop.')}
     ${Sl('style','Style',opt(STYLE,it.style))}
-    ${framed?Sl('channel','Channel fascia',opt(Object.fromEntries(S.channel.map(x=>[x.id,x.name])),it.channel),'Front, back and 2 sides'):Sl('trim','Front trim',opt({none:'None',bn:'6" x 3" Half Round Bull Nose',sb:'5" Shadow Box'},it.trim))}
+    ${framed?Sl('channel','Frame tube',opt(Object.fromEntries(S.channel.map(x=>[x.id,x.name])),it.channel),'Front, back and 2 sides'):Sl('trim','Front trim',opt({none:'None',bn:'6" x 3" Half Round Bull Nose',sb:'5" Shadow Box'},it.trim))}
   </div></fieldset>
   <fieldset><legend>Blades</legend><div class="grid">
     ${Sl('blade','Blade profile',opt(bladeOpts,it.blade),c.bl.pn+' · '+c.bl.stock+"' stock")}
@@ -402,7 +411,9 @@ function renderForm(){
     ${(!framed||it.support==='cant')?Sl('shape','Outrigger shape',opt(S.shapes,it.shape))+Sl('bar','Outrigger flat bar',S.bars.map(b=>`<option value="${b.w}"${+b.w===+it.bar?' selected':''}>1/4" x ${b.w}"</option>`).join(''),'Cut to '+ftin(c.oLen)):''}
     ${F('supSp',(framed&&it.support==='tie'?'Tie-back':'Outrigger')+' spacing (in)','number','min="12" step="1"')}
     ${F('supOverride','Supports per section','number','min="1" step="1" placeholder="'+c.autoSup+'"','Auto '+c.autoSup+'. Enter count from drawings to override.')}
-    ${F('plateSize','Wall plate')}
+    ${Sl('plateSize','Wall plate',opt({4:'4"',6:'6"',8:'8"'},PLATE_SIZES.includes(String(it.plateSize))?String(it.plateSize):'6'))}
+    ${Sl('plateShape','Wall plate shape',optA(['Square','Diamond','Round','Rectangle'],it.plateShape||'Square'))}
+    ${it.support==='tie'?F('plateH','Tie-back plate height above sunshade (in)','number','min="0" step="1"','Tie-back '+ftin(r2(c.tieLen))):''}
     <div class="auto wide" id="autoLine">${autoLine(c)}</div>
   </div></fieldset>
   <fieldset><legend>Finish</legend><div class="grid">
@@ -458,14 +469,14 @@ function proposalText(J){
     const it=c.it,q=c.q;
     const color=[it.colorName,it.colorNo].filter(Boolean).join(' ');
     const loc=`(${it.side||'___'} side of building${it.facing?`, facing ${it.facing}`:''})`;
-    const frame=c.framed?`Frame: (${c.ch.name.replace(' channel fascia','')}) Channel Fascia`:`Outriggers: Aluminum 1/4" x ${c.bar.w}" ${c.sh.name.toLowerCase()}${c.trim?`\nFront Trim: (${c.trim.name})`:''}`;
+    const frame=c.framed?`Frame: (${c.ch.name.replace(' rect tube','')}) Aluminum Rectangular Tube`:`Outriggers: Aluminum 1/4" x ${c.bar.w}" ${c.sh.name.toLowerCase()}${c.trim?`\nFront Trim: (${c.trim.name})`:''}`;
     const support=it.support==='tie'?'Tie-back: Aluminum w/steel Threaded Rod':'Support: Cantilever';
     return `${q} New (${c.bl.name}) ${c.framed?'Framed':'Outrigger'} Aluminum Sunshade${q>1?'s':''} with the following description:
 Size: Width: ${it.width}" Projection: ${it.proj}"
 Blades: (${c.bl.name}) ${it.spacing}" on center, ${it.orient==='parallel'?'running parallel to the wall':'running front to back'}
 ${frame}
 ${support}
-Wall Plate: (${it.plateSize}) with clevis
+Wall Plate: (${c.psz}") (${it.plateShape||'Square'})${it.support==='tie'?`\nPlate height above sunshade: ${it.plateH||36}"`:''}
 ${JOB.colorSource==='mill'?'Finish: Mill finish aluminum':`Powder Coated: Color: ${color||'TBD'}`}
 Building Permit: ${JOB.permitBldg} / Encroachment Permit: ${JOB.permitEnc} / Sidewalk Closure: ${JOB.sidewalk} / Historic Approval: ${JOB.historic}
 Location: ${loc}${it.locDesc?`  Description: ${it.locDesc}`:''}
@@ -481,7 +492,7 @@ function workText(J){
   Sections: ${c.nSec} @ ${ftin(r2(c.secW))}${c.splices?`, ${c.splices} splice${c.splices>1?'s':''}`:''}
   Blades: ${c.bl.name} ${c.bl.pn}, ${c.perSec} per section @ ${ftin(r2(c.bLen))}, ${c.blades} total, ${it.spacing}" o.c., ${it.orient==='parallel'?'parallel to wall':'front to back'}, ${it.attach==='weld'?'welded':'screwed'} (${c.pts} points each)
   Support: ${SUPPORT[it.support]}${c.nOut?`, ${c.nOut} outriggers (${c.sh.name}, 1/4" x ${c.bar.w}" cut to ${ftin(c.oLen)})`:''}${c.nTie?`, ${c.nTie} tie-back rods`:''}
-  Wall plates: ${c.plates} x ${it.plateSize} with clevis
+  Wall plates: ${c.plates} x ${c.psz}" ${(it.plateShape||'Square').toLowerCase()}${c.nTie?`; tie-backs ${ftin(r2(c.tieLen))} long, plate ${it.plateH||36}" above`:''}
   Powder: ${JOB.colorSource==='mill'?'none (mill)':[it.colorName,it.colorNo].filter(Boolean).join(' ')||'TBD'}; powder-coat fasteners: ${it.fastPC?'yes':'no'}
   Mounting height: ${it.mountH}
   Obstructions: ${it.obstructions}
@@ -536,14 +547,14 @@ function pricesHTML(){
     </tbody></table></div>
     <p class="note">Tommy gave weld times only. Screw times start equal to weld times.</p>
     <div class="pricegrid" style="margin-top:10px">
-      ${grp('Flat bar & channel ($ per ft)',S.bars.map((b,i)=>[`bars.${i}.price`,`1/4" x ${b.w}" flat bar ${b.pn}`]).concat(S.channel.map((c,i)=>[`channel.${i}.price`,c.name])),pr)}
+      ${grp('Flat bar & rect tube ($ per ft)',S.bars.map((b,i)=>[`bars.${i}.price`,`1/4" x ${b.w}" flat bar ${b.pn}`]).concat(S.channel.map((c,i)=>[`channel.${i}.price`,c.name])),pr)}
     </div>
   </div>
   <div class="bar"><button class="btn primary" id="easternReq">Copy Eastern price request</button><button class="btn" id="copyPrices">Copy price list</button><button class="btn" id="pastePrices">Load price list…</button><span class="sync" id="syncNote">${syncText()}</span></div>
   <textarea id="priceIO" hidden placeholder="Paste a copied price list here, then press Load again"></textarea>
   <div class="pricegrid">
-    ${grp('Mounting & splice ($ each)',[['hw.wallPlate','Wall plate with clevis, 3/8"'],['hw.tieback','Tie-back rod set'],['hw.splicePlate','Splice plate 3/8" alum']],pr)}
-    ${grp('Fasteners ($ each)',[['hw.screw','SS blade screw']].concat(Object.keys(S.anchors).map(k=>[`anchors.${k}.price`,S.anchors[k].name])),pr)}
+    ${grp('Wall plates, tie-backs & splice',[['hw.plate_4','Wall plate 4" (each)'],['hw.plate_6','Wall plate 6" (each)'],['hw.plate_8','Wall plate 8" (each)'],['hw.pipe1_ft','1" Sch 40 pipe (per ft)'],['hw.rod38_ft','3/8" threaded rod (per ft)'],['hw.clevis','Clevis (each)'],['hw.tab','Hanger tab (each)'],['hw.splicePlate','Splice plate 3/8" alum (each)']],pr)}
+    ${grp('Fasteners ($ each)',[['hw.screw','1/2" self-tapping blade screw (10330)']].concat(Object.keys(S.anchors).map(k=>[`anchors.${k}.price`,S.anchors[k].name])),pr)}
     ${grp('Outriggers (min)',Object.keys(S.shapes).flatMap(k=>[[`shapes.${k}.setup`,S.shapes[k].name+' program setup / job'],[`shapes.${k}.cut`,S.shapes[k].name+' water jet / pc'],[`shapes.${k}.drill`,S.shapes[k].name+' drill / pc']]).concat([['lab.outConn','Outrigger to wall plate / pc']]),rl)}
     ${grp('Shop labor (min)',[['lab.plateFab','Wall plate fab, each'],['lab.tieback','Tie-back rod, each'],['lab.assemble','Assemble, per blade'],['lab.finalCheck','Final check & label, per job'],['lab.corner','Frame corner cut & weld'],['lab.grind','Frame corner grind & finish'],['lab.chanCut','Channel cut'],['lab.fit','Fit & square, per section'],['lab.spliceJet','Splice plate prep, each'],['lab.spliceWeld','Splice weld-in, per splice']],rl)}
     ${grp('Powder & install',[['powder.per100','Powder coat hrs per 100 sq ft'],['powder.fastenersHrs','Fastener powder coat hrs per sunshade'],['powder.customHrs','Custom color match hrs'],['install.crew','Install crew size'],['install.hrsPer100','Install crew hrs per 100 sq ft'],['install.anchorsCant','Anchors per cantilever outrigger'],['install.anchorsTie','Anchors per tie-back / hung plate'],['install.backOC','Back channel anchor spacing (in)']],rl)}
