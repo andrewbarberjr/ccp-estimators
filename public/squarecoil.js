@@ -30,15 +30,43 @@
   // Wall plates: one SquareCoil item per size (Nov 29, 2026): 140002 4" $18, 140003 6" $26, 140004 8" $38, any shape.
   const PLATES = {"4": ["888e5f9f-0df1-4773-8f60-c284edd0190f", "140002"], "6": ["37b754d5-afa8-4ad3-b7aa-93d620a5d334", "140003"], "8": ["43fbba41-b60f-4bab-a4b8-de13133a3ee4", "140004"]};
   const plateLinks = Object.fromEntries(Object.entries(PLATES).flatMap(([s, [id, code]]) => ["square", "diamond", "round", "rectangle"].map(sh => [`d:Wall plate ${s}" ${sh}`, {id, label: `${code} · metal canopy wall plate ${s}"`, factor: 1}])));
+  // Items added to SquareCoil Nov 29, 2026 (Eastern Metal is the vendor on the extrusions).
+  const L = (id, label, factor = 1) => ({id, label, factor});
+  const anchorLinks = {
+    'd:SS threaded rod thru-bolt': L("4e845906-35a7-439d-8c11-11c594172878", "140006 · SS threaded rod thru-bolt set"),
+    'd:Wedge anchor (solid masonry)': L("66d0c771-175b-4a13-83fc-d9342784c978", "140007 · Wedge anchor, solid masonry"),
+    'd:Hilti epoxy + threaded rod': L("30a8e05c-ccef-4e53-b106-5cc28e652d6a", "140008 · Hilti epoxy + threaded rod anchor")};
+  const canopyMore = {
+    "pn:52-63-14715": L("4615cf2a-1bee-45f2-aa24-8adc06512dae", "52-63-14715 · 10\" Industrial Channel Fascia x 24'", 24),
+    "pn:19-61-340": L("1bda0663-f44e-4ba7-be1e-749db9ed9b02", "19-61-340 · 3 x 3 x 1/4 Square Tube (cantilever arm)"),
+    "d:2 x 2 angle, 3 sides": L("d2b97d6a-b4ea-5cb6-bcc9-64cfe087e8eb", "10041 · 2x2x.125 Arch Angle 20'"),
+    "d:2 x 3 angle, 3 sides": L("986ff400-f749-4f92-b19a-414e20380785", "140005 · 2 x 3 x .125 Angle"),
+    "d:2 x 4 angle, 3 sides": L("26881d81-4db2-5c2c-bcd0-126e5cd26522", "10085 · 2 x 4 x .125 Angle 20'")};
+  // Sunshade blades are sent as sticks (16' or 24'); flat bar as 12' sticks. SquareCoil prices both by the foot.
+  const sunshadeMore = {
+    "pn:56-63-200": L("7ca344f5-9017-4899-ae30-c51481dc77e4", "56-63-200 · 2-1/8\" Air Foil Blade x 16'", 16),
+    "pn:56-63-400": L("14e4d5d1-cf40-4a6d-a019-f76f2ecd4e57", "56-63-400 · 4\" Air Foil Blade x 24'", 24),
+    "pn:56-63-600": L("8fc90881-d310-4063-81d5-c181f19fa634", "56-63-600 · 6\" Air Foil Blade x 24'", 24),
+    "pn:56-63-825": L("92c3b4ff-0731-4143-8b29-dd392eba3005", "56-63-825 · 8\" Air Foil Blade (screw bosses) x 24'", 24),
+    "pn:56-63-205": L("bfb2fb5f-95e4-4a49-a4a9-1c8daeffe189", "56-63-205 · 6\" x 3\" Half Round Bull Nose Blade x 24'", 24),
+    "pn:56-63-905": L("27c64070-28e1-4904-82a7-678693b834c9", "56-63-905 · 5\" Shadow Box Blade x 24'", 24),
+    "pn:40-63-722": L("c5292c09-6776-42aa-aa28-d9fea1f77739", "40-63-722 · 3\" Radius Tube (B&B slat) x 24'", 24),
+    "pn:40-63-724": L("b7df661a-425b-45cd-8587-b2e7a176b20b", "40-63-724 · 4\" Radius Tube (B&B slat) x 24'", 24),
+    "pn:40-63-723": L("fc2c6d35-19b4-4232-9b73-3fde22790434", "40-63-723 · 5\" Radius Tube (B&B slat) x 24'", 24),
+    "pn:10-61-355": L("eab579cb-8abb-410e-93ac-1ba625223cd7", "10-61-355 · 1/4 x 4 Flat Bar", 12),
+    "pn:10-61-360": L("48a0b9c2-6962-47a6-b6dc-9c75da82184f", "10-61-360 · 1/4 x 5 Flat Bar", 12),
+    "pn:10-61-365": L("b19fa051-81b7-47e9-9259-00926a733fd8", "10-61-365 · 1/4 x 6 Flat Bar", 12),
+    "pn:10-61-366": L("9c5153aa-8824-4403-8106-2e95fc8c0c43", "10-61-366 · 1/4 x 7 Flat Bar", 12),
+    "pn:10-61-370": L("9a5099fc-294c-4bf5-ba1d-e70320d43653", "10-61-370 · 1/4 x 8 Flat Bar", 12)};
   const DEFAULT_LINKS = {
-    canopy: {...lagLinks, ...plateLinks,
+    canopy: {...lagLinks, ...plateLinks, ...anchorLinks, ...canopyMore,
       "pn:56-63-033": stick("8a322b9b-c61c-5fa3-b560-05a9ec64282b", "56-63-033 · 4 inch X 6 inch GUTTER FASCIA"),
       "pn:56-63-039": stick("c483f96a-e971-563f-a6b7-44932269534c", "56-63-039 · 4\" x 8\" x 3\" x 24' GUTTER FASCIA 6063T6"),
       "pn:56-63-047": stick("f0777cc7-4620-5c0c-ae08-82032945fff6", "56-63-047 · 4\" x 8\" x 3\" x .135 \"C\" Channel Gutter Fascia"),
       "pn:56-63-043": stick("609957a5-b564-57b2-8d9b-eabe774d4d0a", "56-63-043 · 4 x 10 x 4 x .125 Gutter Fascia"),
       "pn:56-63-042": stick("6c52ccb3-625a-5d82-ab9d-151eb98f5d1b", "56-63-042 · 4 x 12 x 5 x .160 x 24' M/F Gutter Fascia"),
       "pn:56-63-046": stick("c4d3c314-a78b-503d-8da7-4935f0c2d76d", "56-63-046 · 6063 T6 M/F SELF-MATING CANOPY ROOF PANS 2 X 8 X 24'")},
-    sunshade: {...lagLinks}};
+    sunshade: {...lagLinks, ...anchorLinks, ...sunshadeMore}};
 
   // SquareCoil items sold in a unit the estimator doesn't count in (Nov 29, 2026, from Andrew):
   // 3/8" SS threaded rod is a 10' piece (estimator counts feet); yoke ends are a pair per arm (estimator counts 2 clevises per arm).
