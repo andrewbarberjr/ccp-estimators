@@ -263,7 +263,7 @@ function newItem(over={}){return Object.assign({
   anchor:'lag', lagLen:'5', exposure:'Inland', notes:''
 },over)}
 function newJob(){return {name:'',no:'',margin:33,
-  items:[newItem()],
+  items:[],
   colorSource:'standard', powderCost:0, driveHrs:1, liftHrs:0,
   permitBldg:'Not included', permitEnc:'Not included', sidewalk:'Not included', historic:'Not included',
   costPermit:'', costEquip:'', costEng:'', costOther:''}}
@@ -305,6 +305,8 @@ function syncText(){return pbShared?'<b>Shared price list.</b> Changes save for 
 const isExample=j=>j&&!j.name&&!j.no&&Array.isArray(j.items)&&j.items.length&&j.items.every(it=>it.colorName==='TBD from Standard'&&!it.colorNo&&!it.facing&&!it.locDesc&&!it.notes);
 let JOB = store.get('ccp-canopy-job') || newJob();
 if(isExample(JOB)){JOB=newJob();store.set('ccp-canopy-job',JOB);}
+/* start blank: an untouched single item from before is dropped */
+if(JOB.items.length===1&&!parseFloat(JOB.items[0].width)&&!parseFloat(JOB.items[0].proj)){JOB.items=[];store.set('ccp-canopy-job',JOB);}
 if(JOB.margin===undefined||JOB.margin===null){JOB.margin=parseFloat(JOB.markup)>1?Math.round((1-1/parseFloat(JOB.markup))*100):33;delete JOB.markup;}
 let cur = 0, tab = 'proposal';
 const save = ()=>{store.set('ccp-canopy-job',JOB)};
@@ -453,6 +455,8 @@ function S(key,label,options,hint=''){
 function C(key,label){const v=JOB.items[cur][key];return `<label class="f check"><input id="i_${key}" data-k="${key}" type="checkbox"${v?' checked':''}>${label}</label>`}
 
 function renderForm(){
+  const none=!JOB.items.length;['dupItem','delItem'].forEach(id=>{const b=document.getElementById(id);if(b)b.disabled=none});
+  if(none){$('#form').innerHTML=`<p class="note" style="padding:14px 2px;font-size:15px">No canopy yet. Press <b>+ Add canopy</b> to start.</p>`;return}
   const it=JOB.items[cur], c=calcItem(it), R=RULES;
   $('#form').innerHTML=`
   <fieldset><legend>Size &amp; profile</legend><div class="grid">
@@ -706,7 +710,7 @@ function renderSide(J){
 }
 
 function render(full=true){
-  if(cur>=JOB.items.length) cur=JOB.items.length-1;
+  if(cur>=JOB.items.length) cur=Math.max(0,JOB.items.length-1);
   $('#jobName').value=JOB.name; $('#jobNo').value=JOB.no;
   if(full){renderChips();renderForm();renderJobForm()}
   const J=calcJob();
@@ -741,9 +745,9 @@ document.addEventListener('click',async e=>{
   if(b.id==='addDecor'){const it=JOB.items[cur];(it.decor=it.decor||[]).push({name:'',cost:''});save();render();const n=document.getElementById(`d_${it.decor.length-1}_name`);if(n)n.focus();return}
   if(b.dataset.drm!==undefined){JOB.items[cur].decor.splice(+b.dataset.drm,1);save();render();return}
   if(b.id==='addItem'){JOB.items.push(newItem());cur=JOB.items.length-1;save();render();return}
-  if(b.id==='dupItem'){JOB.items.push(JSON.parse(JSON.stringify(JOB.items[cur])));cur=JOB.items.length-1;save();render();return}
-  if(b.id==='delItem'){if(JOB.items.length>1){JOB.items.splice(cur,1);cur=Math.max(0,cur-1);save();render()}return}
-  if(b.id==='newJob'){if(b.dataset.arm){JOB=newJob();JOB.items=[newItem()];cur=0;save();render();b.textContent='New job';delete b.dataset.arm}else{b.dataset.arm=1;b.textContent='Tap again to clear';setTimeout(()=>{b.textContent='New job';delete b.dataset.arm},3000)}return}
+  if(b.id==='dupItem'){if(!JOB.items.length)return;JOB.items.push(JSON.parse(JSON.stringify(JOB.items[cur])));cur=JOB.items.length-1;save();render();return}
+  if(b.id==='delItem'){if(JOB.items.length){JOB.items.splice(cur,1);cur=Math.max(0,cur-1);save();render()}return}
+  if(b.id==='newJob'){if(b.dataset.arm){JOB=newJob();cur=0;save();render();b.textContent='New job';delete b.dataset.arm}else{b.dataset.arm=1;b.textContent='Tap again to clear';setTimeout(()=>{b.textContent='New job';delete b.dataset.arm},3000)}return}
   if(b.dataset.copy){const t=document.getElementById('txt_'+b.dataset.copy).textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied'}catch(err){const r=document.createRange();r.selectNodeContents(document.getElementById('txt_'+b.dataset.copy));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected. Press Ctrl+C'}setTimeout(()=>b.textContent=b.dataset.copy==='p'?'Copy proposal text':'Copy work order',2000);return}
   if(b.id==='confirmEastern'){const d=today();EASTERN_KEYS.forEach(k=>STAMPS[k]=d);META.quoteDate=META.quoteDate||d;savePricebook();$('#out').innerHTML='';render(false);return}
   if(b.id==='easternReq'){window.ccpEastern.copy(easternRequest(),b,$('#priceIO'));return}
