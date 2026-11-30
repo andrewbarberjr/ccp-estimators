@@ -27,8 +27,11 @@
     "10": ["bf7dbfc4-590f-402f-b2a0-c34677de46ed", "1038ss"], "12": ["d338e66b-d8f2-46dd-b556-cf5d837452e5", "1238ss"]};
   const lagLinks = Object.fromEntries(Object.entries(LAGS).map(([l, [id, code]]) => [`d:3/8" x ${l}" SS lag (wood frame)`, {id, label: `${code} · ${l}" SS LAG`, factor: 1}]));
   const stick = (id, label) => ({id, label, factor: 24});
+  // Wall plates: one SquareCoil item per size (Nov 29, 2026): 140002 4" $18, 140003 6" $26, 140004 8" $38, any shape.
+  const PLATES = {"4": ["888e5f9f-0df1-4773-8f60-c284edd0190f", "140002"], "6": ["37b754d5-afa8-4ad3-b7aa-93d620a5d334", "140003"], "8": ["43fbba41-b60f-4bab-a4b8-de13133a3ee4", "140004"]};
+  const plateLinks = Object.fromEntries(Object.entries(PLATES).flatMap(([s, [id, code]]) => ["square", "diamond", "round", "rectangle"].map(sh => [`d:Wall plate ${s}" ${sh}`, {id, label: `${code} · metal canopy wall plate ${s}"`, factor: 1}])));
   const DEFAULT_LINKS = {
-    canopy: {...lagLinks,
+    canopy: {...lagLinks, ...plateLinks,
       "pn:56-63-033": stick("8a322b9b-c61c-5fa3-b560-05a9ec64282b", "56-63-033 · 4 inch X 6 inch GUTTER FASCIA"),
       "pn:56-63-039": stick("c483f96a-e971-563f-a6b7-44932269534c", "56-63-039 · 4\" x 8\" x 3\" x 24' GUTTER FASCIA 6063T6"),
       "pn:56-63-047": stick("f0777cc7-4620-5c0c-ae08-82032945fff6", "56-63-047 · 4\" x 8\" x 3\" x .135 \"C\" Channel Gutter Fascia"),
