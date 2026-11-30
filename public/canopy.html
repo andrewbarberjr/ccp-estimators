@@ -277,16 +277,26 @@ function migRules(r){if(!(r.rulesV>=2)){r.hardwarePct=0.10;r.rateLift=25;r.rules
 let RULES = migRules(Object.assign({},DEFAULT_RULES,store.get('ccp-canopy-rules')||{}));
 let PRICES = Object.assign({},DEFAULT_PRICES,store.get('ccp-canopy-prices')||{});
 let STAMPS = store.get('ccp-canopy-stamps')||{};
+/* Cut plates (Nov 29 2026, Andrew): any water-jet-cut plate is priced like buying it from an outside cutting shop:
+   plate (area + scrap) at the sheet price per sq ft, plus cut minutes at labor + machine rate. Shared with the sunshade estimator. */
+const CUT_PARTS=[['splicePlate','Splice plate'],['plate_4','Wall plate 4"'],['plate_6','Wall plate 6"'],['plate_8','Wall plate 8"'],['tab','Hanger tab'],['cantPlate','Cantilever mount plate']];
+const DEFAULT_CUT={sqft38:16.74,sqft12:0,scrapPct:20,machRate:60,parts:{splicePlate:{w:'',h:'',t:'3/8',min:10},plate_4:{w:'',h:'',t:'3/8',min:''},plate_6:{w:'',h:'',t:'3/8',min:''},plate_8:{w:'',h:'',t:'3/8',min:''},tab:{w:'',h:'',t:'3/8',min:''},cantPlate:{w:'',h:'',t:'1/2',min:''}}};
+const mergeCut=c=>{c=c||{};const o={...DEFAULT_CUT,...c,parts:{}};CUT_PARTS.forEach(([k])=>o.parts[k]={...DEFAULT_CUT.parts[k],...((c.parts||{})[k]||{})});return o};
+let CUT = mergeCut(store.get('ccp-canopy-cut'));
+function cutCalc(k){const p=CUT.parts[k];if(!p)return null;const w=num(p.w),h=num(p.h);if(!(w>0&&h>0))return null;
+  const sqft=p.t==='1/2'?num(CUT.sqft12):num(CUT.sqft38),area=w*h/144,plate=area*(1+num(CUT.scrapPct)/100)*sqft,cut=num(p.min)/60*(num(RULES.laborRate)+num(CUT.machRate));
+  return {area,plate,cut,price:Math.round((plate+cut)*100)/100,noPlatePrice:!(sqft>0)}}
+function effPrices(){const o={...PRICES};CUT_PARTS.forEach(([k])=>{const c=cutCalc(k);if(c)o[k]=c.price});return o}
 let META = Object.assign({quoteNo:'',quoteDate:''},store.get('ccp-canopy-meta')||{});
 const EASTERN_KEYS = Object.keys(DEFAULT_PRICES).filter(k=>/^(g_|a_|pan$)/.test(k)).concat(['cant_ft']); // saddle brackets no longer used (Nov 29 2026)
 const EASTERN_SET = new Set(EASTERN_KEYS);
 let PB = null, pbTimer = null, pbWriting = Promise.resolve(), pbShared = false;
 const today = ()=>new Date().toISOString().slice(0,10);
 function savePricebook(){
-  store.set('ccp-canopy-prices',PRICES);store.set('ccp-canopy-rules',RULES);store.set('ccp-canopy-stamps',STAMPS);store.set('ccp-canopy-meta',META);
+  store.set('ccp-canopy-prices',PRICES);store.set('ccp-canopy-rules',RULES);store.set('ccp-canopy-stamps',STAMPS);store.set('ccp-canopy-meta',META);store.set('ccp-canopy-cut',CUT);
   if(!PB) return;
   clearTimeout(pbTimer);
-  pbTimer=setTimeout(()=>{const body={prices:{...PRICES},rules:{...RULES},stamps:{...STAMPS},meta:{...META},updatedAt:new Date().toISOString()};
+  pbTimer=setTimeout(()=>{const body={prices:{...PRICES},rules:{...RULES},stamps:{...STAMPS},meta:{...META},cut:JSON.parse(JSON.stringify(CUT)),updatedAt:new Date().toISOString()};
     pbWriting=pbWriting.then(()=>PB.set(body)).catch(()=>{setSync('Could not save to the shared price list. Changes are kept in this browser.')})},700);
 }
 function setSync(t){const el=document.getElementById('syncNote');if(el)el.innerHTML=t}
@@ -320,7 +330,7 @@ function packSticks(pieces,stock){
 
 /* ---------- calc ---------- */
 function calcItem(it){
-  const R=RULES,P=PRICES,W=num(it.width),Pj=num(it.proj),q=Math.max(1,Math.round(num(it.qty)));
+  const R=RULES,P=effPrices(),W=num(it.width),Pj=num(it.proj),q=Math.max(1,Math.round(num(it.qty)));
   const area=W*Pj/144;
   const warn=[];
   const prof=PROFILES[it.profile];
@@ -619,9 +629,10 @@ function pricesHTML(){
   </div>
   <div class="bar"><button class="btn primary" id="easternReq">Copy Eastern price request</button><button class="btn" id="copyPrices">Copy price list</button><button class="btn" id="pastePrices">Load price list…</button><button class="btn danger" id="resetPrices">Reset to defaults</button><span class="sync" id="syncNote">${syncText()}</span></div>
   <textarea id="priceIO" hidden placeholder="Paste a copied price list here, then press Load again"></textarea>
+  ${cutHTML()}
   <div class="pricegrid">
-    ${grp('Splice & anchors',['splicePlate','anc_lag','anc_thru','anc_wedge','anc_epoxy'],pr)}
-    ${grp('Arms',['pipe1_ft','rod38_ft','clevis','tab','plate_4','plate_6','plate_8','cantPlate'],pr)}
+    ${grp('Anchors',['anc_lag','anc_thru','anc_wedge','anc_epoxy'],pr)}
+    ${grp('Arms',['pipe1_ft','rod38_ft','clevis'],pr)}
     ${grp('Columns',pk.filter(k=>k.startsWith('col_')),pr)}
     ${grp('Labor',['laborRate','crew','installCrewHrsPer100','cornerWeld','cornerGrind','armHrs','colHrs','panShopMin','panFieldMin','spliceWeld','powderHrsPer100','bothSidesPer100','fastenerPcHrs','customMatchHrs'],rl)}
     ${grp('Overhead & lift',['hardwarePct','easternTax','ohMat','ohLab','ohOut','rateLift','platesPerSplice'],rl)}
@@ -629,6 +640,20 @@ function pricesHTML(){
   </div>`;
 }
 
+function cutCell(k){const c=cutCalc(k);if(!c)return `<span class="note">enter size · using ${money(num(PRICES[k]))}</span>`;
+  return `<b>${money(c.price)}</b><br><span class="note">${r2(c.area)} sq ft · plate ${money(c.plate)}${c.noPlatePrice?' (no plate price)':''} · cut ${money(c.cut)}</span>`}
+function cutHTML(){
+  const f=(k,l,step)=>`<label class="f">${l}<input type="number" step="${step}" min="0" data-c="${k}" id="c_${k}" value="${esc(CUT[k])}"></label>`;
+  const rows=CUT_PARTS.map(([k,n])=>{const p=CUT.parts[k];return `<tr><td>${esc(n)}</td>
+    <td><input type="number" step="0.125" min="0" data-cp="${k}:w" id="cp_${k}_w" value="${esc(p.w)}" aria-label="${esc(n)} width" style="width:72px"></td>
+    <td><input type="number" step="0.125" min="0" data-cp="${k}:h" id="cp_${k}_h" value="${esc(p.h)}" aria-label="${esc(n)} height" style="width:72px"></td>
+    <td><select data-cp="${k}:t" id="cp_${k}_t" aria-label="${esc(n)} thickness"><option${p.t==='3/8'?' selected':''}>3/8</option><option${p.t==='1/2'?' selected':''}>1/2</option></select></td>
+    <td><input type="number" step="1" min="0" data-cp="${k}:min" id="cp_${k}_min" value="${esc(p.min)}" aria-label="${esc(n)} cut minutes" style="width:64px"></td>
+    <td id="cc_${k}">${cutCell(k)}</td></tr>`}).join('');
+  return `<div class="eastern" style="margin-top:14px"><div class="head"><div><h3 style="margin:0 0 4px">Cut plates</h3><div class="note">Priced like buying from a water jet shop: plate area plus scrap at the sheet price, plus cut time at labor ${money(num(RULES.laborRate))}/hr + machine rate. Sizes in inches. Used by both estimators. Blank size uses the old price list number.</div></div>
+    <div class="meta">${f('sqft38','3/8" plate $/sq ft','0.01')}${f('sqft12','1/2" plate $/sq ft','0.01')}${f('scrapPct','Scrap %','1')}${f('machRate','Water jet machine $/hr','1')}</div></div>
+    <div class="scroll"><table class="bom" style="min-width:560px"><thead><tr><th>Part</th><th>Width</th><th>Height</th><th>Thick</th><th>Cut min</th><th>Price each</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
 function easternRequest(){
   // Everything the canopy estimator buys from Eastern Metal, as table rows.
   const PART={g_4x6:PROFILES['4x6'].part,g_4x8:PROFILES['4x8'].part,g_4x8C:PROFILES['4x8C'].part,g_4x10:PROFILES['4x10'].part,g_4x12:PROFILES['4x12'].part,a_ind10:ADDONS.ind10.part,a_ind12:ADDONS.ind12.part,pan:'56-63-046',saddle:'SB-CLIP',cant_ft:'19-61-340'};
@@ -637,7 +662,8 @@ function easternRequest(){
     const stock=/24' stick/.test(unit)?"24'":'',priced=/per ft/.test(unit)?'per ft':/each/.test(unit)?'each':/stick/.test(unit)?'per stick':unit;
     const ph=!STAMPS[k]&&PRICES[k]===DEFAULT_PRICES[k];
     return {pn:PART[k]||'',item:PART[k]?item.replace(PART[k],'').trim():item,stock,unit:priced,last:ph?0:num(PRICES[k]),date:STAMPS[k]||''}});
-  rows.push({pn:'',item:'4\' x 8\' x 3/8" aluminum plate (wall plates, splice plates and hanger eyes)',stock:'',unit:'per sheet',last:0,date:''});
+  rows.push({pn:'',item:'4\' x 8\' x 3/8" aluminum plate (wall plates, splice plates, hanger tabs)',stock:'',unit:'per sheet',last:0,date:''});
+  rows.push({pn:'',item:'4\' x 8\' x 1/2" aluminum plate (cantilever mount plates)',stock:'',unit:'per sheet',last:0,date:''});
   return [{title:'METAL CANOPIES',quote:META.quoteNo?('#'+META.quoteNo+(META.quoteDate?', '+META.quoteDate:'')):'',rows}];
 }
 function renderOut(J){
@@ -702,6 +728,8 @@ document.addEventListener('input',e=>{
   if(el.dataset.p){const k=el.dataset.p;PRICES[k]=num(el.value);STAMPS[k]=today();savePricebook();el.closest('.prow').classList.remove('ph');const st=document.getElementById('s_'+k);if(st){st.textContent=STAMPS[k];st.classList.remove('old')}const J=calcJob();renderSide(J);return}
   if(el.dataset.r){RULES[el.dataset.r]=num(el.value);savePricebook();const J=calcJob();renderSide(J);return}
   if(el.dataset.m){META[el.dataset.m]=el.value;savePricebook();return}
+  if(el.dataset.c||el.dataset.cp){if(el.dataset.c)CUT[el.dataset.c]=num(el.value);else{const [k,fld]=el.dataset.cp.split(':');CUT.parts[k][fld]=fld==='t'?el.value:(el.value===''?'':num(el.value))}
+    savePricebook();CUT_PARTS.forEach(([k])=>{const td=document.getElementById('cc_'+k);if(td)td.innerHTML=cutCell(k)});const J=calcJob();renderSide(J);return}
   if(el.id==='markup'){JOB.margin=num(el.value);save();const J=calcJob();renderSide(J);return}
   if(el.id==='jobName'){JOB.name=el.value;save();return}
   if(el.id==='jobNo'){JOB.no=el.value;save();return}
@@ -735,9 +763,9 @@ render();
     if(snap.metadata.hasPendingWrites) return;
     const d=snap.data()||{};
     PRICES=Object.assign({},DEFAULT_PRICES,d.prices||{});RULES=migRules(Object.assign({},DEFAULT_RULES,d.rules||{}));
-    STAMPS=Object.assign({},d.stamps||{});META=Object.assign({quoteNo:'',quoteDate:''},d.meta||{});
+    STAMPS=Object.assign({},d.stamps||{});META=Object.assign({quoteNo:'',quoteDate:''},d.meta||{});CUT=mergeCut(d.cut);store.set('ccp-canopy-cut',CUT);
     store.set('ccp-canopy-prices',PRICES);store.set('ccp-canopy-rules',RULES);store.set('ccp-canopy-stamps',STAMPS);store.set('ccp-canopy-meta',META);
-    const a=document.activeElement, typing=a&&(a.dataset.p||a.dataset.r||a.dataset.m);
+    const a=document.activeElement, typing=a&&(a.dataset.p||a.dataset.r||a.dataset.m||a.dataset.c||a.dataset.cp);
     if(tab==='prices'&&!typing) $('#out').innerHTML='';
     render(false); if(!typing) setSync(syncText());
   },()=>{pbShared=false;setSync('Shared price list is not available right now. Changes are kept in this browser.')});

@@ -220,6 +220,15 @@ function newJob(){return {name:'',no:'',margin:null,items:[newItem()],
 /* ---------- state ---------- */
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let S=(c=>migrate(c,merge(DEF,c)))(store.get('ccp-sunshade-cfg')||{});
+/* Cut plates come from the canopy estimator's cut plate table (plate + scrap at sheet price, plus cut time at labor + machine rate). */
+let CUTP={};
+function loadCut(){fetch('/api/pricebook/canopy',{cache:'no-store',credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{
+  const d=(j&&j.data)||{},c=d.cut,lr=num((d.rules||{}).laborRate)||40,o={};
+  if(c&&c.parts)Object.entries(c.parts).forEach(([k,p])=>{const w=num(p.w),h=num(p.h);if(!(w>0&&h>0))return;
+    const sq=p.t==='1/2'?num(c.sqft12):num(c.sqft38);o[k]=Math.round((w*h/144*(1+num(c.scrapPct)/100)*sq+num(p.min)/60*(lr+num(c.machRate)))*100)/100});
+  const was=JSON.stringify(CUTP);CUTP=o;if(JSON.stringify(o)!==was&&typeof render==='function')render(false)}).catch(()=>{})}
+const hwP=k=>CUTP[k]!==undefined?CUTP[k]:num(S.hw[k]);
+loadCut();setInterval(()=>{if(document.visibilityState==='visible')loadCut()},60000);
 let META=Object.assign({},DEF_META,store.get('ccp-sunshade-meta')||{});
 let PB=null,pbTimer=null,pbWriting=Promise.resolve(),pbShared=false;
 function savePricebook(){
@@ -309,13 +318,13 @@ function calcItem(it){
     if(oLen>num(S.barStock)*12)warn.push(['bad',`Outrigger ${ftin(oLen)} is longer than one ${S.barStock}' flat bar.`])}
   let chSticks=0;
   if(framed){const pc=[];for(let s=0;s<nSec;s++)pc.push({len:secW,name:'Front'},{len:secW,name:'Back'},{len:Pj,name:'Side L'},{len:Pj,name:'Side R'});chSticks=stickLine('Frame',ch.name,'',pc,num(ch.stock),num(ch.price),ch.name)}
-  add('Mounting',`Wall plate ${psz}" ${(it.plateShape||'Square').toLowerCase()}`,plates,'ea',num(S.hw['plate_'+psz]),'','Wall plate '+psz+'"');
+  add('Mounting',`Wall plate ${psz}" ${(it.plateShape||'Square').toLowerCase()}`,plates,'ea',hwP('plate_'+psz),'','Wall plate '+psz+'"');
   if(nTie){
     add('Tie-backs','1" Sch 40 pipe',r2(nTie*tieLen/12),'ft',num(S.hw.pipe1_ft),'','1" Sch 40 pipe');
     add('Tie-backs','3/8" steel threaded rod',r2(nTie*(tieLen+6)/12),'ft',num(S.hw.rod38_ft),'','3/8" threaded rod');
     add('Tie-backs','Clevis',nTie*2,'ea',num(S.hw.clevis),'','Clevis');
-    add('Tie-backs','Hanger tab',nTie,'ea',num(S.hw.tab),'','Hanger tab')}
-  if(splices)add('Splice','Splice plate 3/8" alum, water jet',splices*2,'ea',num(S.hw.splicePlate),'','Splice plate');
+    add('Tie-backs','Hanger tab',nTie,'ea',hwP('tab'),'','Hanger tab')}
+  if(splices)add('Splice','Splice plate 3/8" alum, water jet',splices*2,'ea',hwP('splicePlate'),'','Splice plate');
   if(it.attach==='screw')add('Fasteners','1/2" self-tapping blade screws',blades*pts*num(S.hw.screwsPerEnd),'ea',num(S.hw.screw),'','Blade screws');
   add('Fasteners',anName(it,an),anchors,'ea',num(an.price),'',an.name);
   const matBase=mat.reduce((s,m)=>s+m.ext,0);
@@ -326,10 +335,9 @@ function calcItem(it){
   H[it.attach==='weld'?'Weld blades':'Screw blades']=(blades*pts*num(bl[atk])+(trim?nSup*nSec*num(trim[atk]):0))/60;
   H['Assemble blades']=blades*num(L.assemble)/60;
   if(nOut){H['Outriggers water jet & drill']=nOut*(num(sh.cut)+num(sh.drill))/60;H['Outrigger to wall plate']=nOut*num(L.outConn)/60}
-  H['Wall plates fab']=plates*num(L.plateFab)/60;
   if(nTie)H['Tie-back rods']=nTie*num(L.tieback)/60;
   if(framed){H['Frame corners cut & weld']=4*nSec*num(L.corner)/60;H['Frame corners grind & finish']=4*nSec*num(L.grind)/60;H['Channel cuts, fit & square']=nSec*(4*num(L.chanCut)+num(L.fit))/60}
-  if(splices)H['Splices (prep + weld)']=splices*(2*num(L.spliceJet)+num(L.spliceWeld))/60;
+  if(splices)H['Splice weld-in']=splices*num(L.spliceWeld)/60; // cutting is in the splice plate price
   const powder=JOB.colorSource==='mill'?0:area/100*num(S.powder.per100)+(it.fastPC?num(S.powder.fastenersHrs):0);
   if(powder)H['Powder coat (clean, prep, coat)']=powder;
   H['Field install (man-hrs)']=area/100*num(S.install.hrsPer100)*Math.max(1,num(S.install.crew));
@@ -553,10 +561,11 @@ function pricesHTML(){
   <div class="bar"><button class="btn primary" id="easternReq">Copy Eastern price request</button><button class="btn" id="copyPrices">Copy price list</button><button class="btn" id="pastePrices">Load price list…</button><span class="sync" id="syncNote">${syncText()}</span></div>
   <textarea id="priceIO" hidden placeholder="Paste a copied price list here, then press Load again"></textarea>
   <div class="pricegrid">
-    ${grp('Wall plates, tie-backs & splice',[['hw.plate_4','Wall plate 4" (each)'],['hw.plate_6','Wall plate 6" (each)'],['hw.plate_8','Wall plate 8" (each)'],['hw.pipe1_ft','1" Sch 40 pipe (per ft)'],['hw.rod38_ft','3/8" threaded rod (per ft)'],['hw.clevis','Clevis (each)'],['hw.tab','Hanger tab (each)'],['hw.splicePlate','Splice plate 3/8" alum (each)']],pr)}
+    ${grp('Tie-backs',[['hw.pipe1_ft','1" Sch 40 pipe (per ft)'],['hw.rod38_ft','3/8" threaded rod (per ft)'],['hw.clevis','Clevis (each)']],pr)}
+    <div><h3>Cut plates</h3><p class="note">Wall plates, hanger tab and splice plate are priced in the canopy estimator's Cut plates table (Prices tab there).</p>${[['plate_4','Wall plate 4"'],['plate_6','Wall plate 6"'],['plate_8','Wall plate 8"'],['tab','Hanger tab'],['splicePlate','Splice plate']].map(([k,n])=>`<div class="prow"><span>${n}</span><span></span><span>${CUTP[k]!==undefined?money(CUTP[k]):'not sized'}</span></div>`).join('')}</div>
     ${grp('Fasteners ($ each)',[['hw.screw','1/2" self-tapping blade screw (10330)']].concat(Object.keys(S.anchors).map(k=>[`anchors.${k}.price`,S.anchors[k].name])),pr)}
     ${grp('Outriggers (min)',Object.keys(S.shapes).flatMap(k=>[[`shapes.${k}.setup`,S.shapes[k].name+' program setup / job'],[`shapes.${k}.cut`,S.shapes[k].name+' water jet / pc'],[`shapes.${k}.drill`,S.shapes[k].name+' drill / pc']]).concat([['lab.outConn','Outrigger to wall plate / pc']]),rl)}
-    ${grp('Shop labor (min)',[['lab.plateFab','Wall plate fab, each'],['lab.tieback','Tie-back rod, each'],['lab.assemble','Assemble, per blade'],['lab.finalCheck','Final check & label, per job'],['lab.corner','Frame corner cut & weld'],['lab.grind','Frame corner grind & finish'],['lab.chanCut','Channel cut'],['lab.fit','Fit & square, per section'],['lab.spliceJet','Splice plate prep, each'],['lab.spliceWeld','Splice weld-in, per splice']],rl)}
+    ${grp('Shop labor (min)',[['lab.tieback','Tie-back rod, each'],['lab.assemble','Assemble, per blade'],['lab.finalCheck','Final check & label, per job'],['lab.corner','Frame corner cut & weld'],['lab.grind','Frame corner grind & finish'],['lab.chanCut','Frame tube cut'],['lab.fit','Fit & square, per section'],['lab.spliceWeld','Splice weld-in, per splice']],rl)}
     ${grp('Powder & install',[['powder.per100','Powder coat hrs per 100 sq ft'],['powder.fastenersHrs','Fastener powder coat hrs per sunshade'],['powder.customHrs','Custom color match hrs'],['install.crew','Install crew size'],['install.hrsPer100','Install crew hrs per 100 sq ft'],['install.anchorsCant','Anchors per cantilever outrigger'],['install.anchorsTie','Anchors per tie-back / hung plate'],['install.backOC','Back channel anchor spacing (in)']],rl)}
     ${grp('Rates & limits',[['rate','Labor rate $/hr (loaded)'],['ohMat','Materials overhead (x materials)'],['ohLab','Labor overhead (x labor)'],['hardwarePct','Hardware & sealant (x materials)'],['liftRate','Lift truck $/hr (cost, no overhead)'],['margin','Default margin %'],['taxPct','Sales tax on Eastern material %'],['freight','Freight / will call per job $'],['mileage','Mileage $ per mile'],['sectionMax','Max section length (ft)'],['cantMax','Max cantilever projection (in)'],['projMax','Max projection (in)'],['barStock','Flat bar stock length (ft)'],['outExtra','Outrigger length past projection (in)'],['hw.screwsPerEnd','Screws per blade attachment']],rl)}
   </div>`;
