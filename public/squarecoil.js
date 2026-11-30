@@ -37,6 +37,11 @@
       "pn:56-63-046": stick("c4d3c314-a78b-503d-8da7-4935f0c2d76d", "56-63-046 · 6063 T6 M/F SELF-MATING CANOPY ROOF PANS 2 X 8 X 24'")},
     sunshade: {...lagLinks}};
 
+  // SquareCoil items sold in a unit the estimator doesn't count in (Nov 29, 2026, from Andrew):
+  // 3/8" SS threaded rod is a 10' piece (estimator counts feet); yoke ends are a pair per arm (estimator counts 2 clevises per arm).
+  const ITEM_FACTORS = {"588fce9a-6093-4a9c-945f-234b8072726b": 0.1, "a30b3d7f-1a38-511f-9b6e-bcfce66d69bd": 0.5};
+  const factorOf = link => link ? ((+link.factor && +link.factor !== 1) ? +link.factor : (ITEM_FACTORS[link.id] || 1)) : 1;
+
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
   const r2 = n => Math.round(n * 100) / 100;
   async function api(method, path, body, pin){
@@ -206,7 +211,7 @@
     rows = [];
     for (const m of data.materials) {
       if (!(m.qty > 0)) continue;
-      const link = MAP.mat[m.key] || null, f = link ? (+link.factor || 1) : 1;
+      const link = MAP.mat[m.key] || null, f = factorOf(link);
       rows.push({...m, link, scQty: r2(m.qty * f)});
     }
     const lab = {};
@@ -223,7 +228,7 @@
     box.innerHTML = `<table>${rows.map((r, i) => r.labor
       ? `<tr><td>Labor: ${esc(r.label)}</td><td class="n">${r.scQty} hr${r.man ? ` <span class="hint">(${r.man} man-hrs)</span>` : ""}</td><td></td></tr>`
       : `<tr><td>${esc(r.label)}${r.part ? ` <span class="hint">${esc(r.part)}</span>` : ""}</td><td class="n">${r2(r.qty)} ${esc(r.unit)}</td>
-         <td>${r.link ? `${esc(r.link.label)}${(+r.link.factor || 1) !== 1 ? ` <span class="hint">(= ${r.scQty}${/stick/i.test(r.unit) ? " ft" : ""} in SquareCoil)</span>` : ""} <button type="button" class="l" data-lk="${i}">Change</button>`
+         <td>${r.link ? `${esc(r.link.label)}${factorOf(r.link) !== 1 ? ` <span class="hint">(= ${r.scQty}${/stick/i.test(r.unit) && factorOf(r.link) > 1 ? " ft" : ""} in SquareCoil)</span>` : ""} <button type="button" class="l" data-lk="${i}">Change</button>`
            : `<span class="miss">no SquareCoil item, not sent</span> <button type="button" class="l" data-lk="${i}">Link</button><span data-sug="${i}"></span>`}
            <div data-lkbox="${i}" hidden></div></td></tr>`).join("")}</table>`
       + (miss.length ? `<div class="hint" style="margin-top:4px">${miss.length} material${miss.length > 1 ? "s" : ""} not linked yet. Link them once and every estimate after uses the link. Linking needs the admin PIN.</div>` : "")
@@ -244,7 +249,8 @@
   }
   function linkBox(i){
     const r = rows[i], b = root.querySelector(`[data-lkbox="${i}"]`); b.hidden = !b.hidden; if (b.hidden) return;
-    b.innerHTML = `<div class="row" style="margin-top:4px"><input data-q value="${esc(r.part || r.label)}" style="flex:1"><button type="button" data-go>Find</button>${r.link ? `<button type="button" class="l" data-un>Unlink</button>` : ""}</div><div data-res class="hint"></div>`;
+    b.innerHTML = (r.link ? `<div class="row" style="margin-top:4px"><span class="hint">SquareCoil quantity for 1 ${esc(r.unit)}:</span><input data-f type="number" step="any" min="0" value="${factorOf(r.link)}" style="width:6rem"><button type="button" data-fs>Save</button><span class="hint">e.g. 0.1 when SquareCoil sells a 10' piece and this counts feet</span></div>` : "")
+      + `<div class="row" style="margin-top:4px"><input data-q value="${esc(r.part || r.label)}" style="flex:1"><button type="button" data-go>Find</button>${r.link ? `<button type="button" class="l" data-un>Unlink</button>` : ""}</div><div data-res class="hint"></div>`;
     const go = async () => { const out = b.querySelector("[data-res]"); out.textContent = "Searching SquareCoil...";
       try { const ms = (await api("GET", "/api/sc/materials?q=" + encodeURIComponent(b.querySelector("[data-q]").value.trim()))).materials || [];
         out.innerHTML = ms.length ? "" : "Nothing in SquareCoil matches. Try a shorter word, or add the item in SquareCoil first.";
@@ -255,13 +261,15 @@
     b.querySelector("[data-go]").onclick = go;
     b.querySelector("[data-q]").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); go(); } };
     const un = b.querySelector("[data-un]"); if (un) un.onclick = () => saveLink(r, null);
-    go();
+    const fs = b.querySelector("[data-fs]"); if (fs) fs.onclick = () => { const f = +b.querySelector("[data-f]").value; if (f > 0) saveLink(r, {id: r.link.id, label: r.link.label, keepLabel: true, factor: f}); };
+    if (!r.link) go();
   }
   async function saveLink(r, x){
     let pin = window.ccpPin && window.ccpPin.get(); if (!pin && window.ccpPin) pin = await window.ccpPin.ask();
     if (!pin) { $("#scMsg").textContent = "Linking items needs the admin PIN."; return; }
     const next = {mat: {...MAP.mat}};
-    next.mat[r.key] = x ? {id: x.id, label: `${x.code ? x.code + " · " : ""}${String(x.description).replace(/\s+/g, " ").trim()}`, factor: autoFactor(r.unit, x.costUom)} : null;
+    next.mat[r.key] = !x ? null : x.keepLabel ? {id: x.id, label: x.label, factor: x.factor}
+      : {id: x.id, label: `${x.code ? x.code + " · " : ""}${String(x.description).replace(/\s+/g, " ").trim()}`, factor: ITEM_FACTORS[x.id] || autoFactor(r.unit, x.costUom)};
     try { await api("PUT", "/api/sc/map/" + C.app, next, pin); MAP = next; drawLines(); $("#scMsg").textContent = x ? "Linked. Saved for everyone." : "Unlinked."; }
     catch (e) { if (e.status === 403 && window.ccpPin) window.ccpPin.clear(); $("#scMsg").innerHTML = `<span class="err">${esc(e.message)}</span>`; }
   }
