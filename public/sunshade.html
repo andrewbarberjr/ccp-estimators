@@ -208,7 +208,7 @@ function newItem(over={}){return Object.assign({
   colorName:'', colorNo:'', fastPC:false,
   side:'', facing:'', locDesc:'',
   mountH:'', obstructions:'', special:'', exterior:'Stucco', construction:'Wood frame', depth:'',
-  anchor:'lag', exposure:'Inland', notes:''
+  anchor:'lag', lagLen:'5', exposure:'Inland', notes:''
 },over)}
 function newJob(){return {name:'',no:'',margin:null,items:[newItem()],
   colorSource:'standard', powderCost:0, driveHrs:1, miles:0, trips:'',
@@ -250,6 +250,8 @@ const fb=id=>S.blades.find(b=>b.id===id)||S.blades[0];
 const fbar=w=>S.bars.find(b=>+b.w===+w)||S.bars[0];
 const fch=id=>S.channel.find(c=>c.id===id)||S.channel[0];
 const SUPPORT={cant:'Cantilever',tie:'Tie-back rods'};
+const LAG_LENS=['4','4.5','5','6','7','8','10','12']; // 3/8" SS lag lengths CCP stocks (Nov 2026)
+const anName=(it,an)=>it.anchor==='lag'?`3/8" x ${it.lagLen||5}" SS lag (wood frame)`:an.name;
 const STYLE={outrigger:'Outrigger (no frame)',framed:'Framed, channel fascia'};
 
 /* first-fit decreasing into stock lengths; pieces longer than stock are split */
@@ -306,7 +308,7 @@ function calcItem(it){
   if(nTie)add('Mounting','Tie-back rod set (canopy tie-back)',nTie,'ea',num(S.hw.tieback),'','Tie-back rod set');
   if(splices)add('Splice','Splice plate 3/8" alum, water jet',splices*2,'ea',num(S.hw.splicePlate),'','Splice plate');
   if(it.attach==='screw')add('Fasteners','SS blade screws',blades*pts*num(S.hw.screwsPerEnd),'ea',num(S.hw.screw),'','SS blade screws');
-  add('Fasteners',an.name,anchors,'ea',num(an.price),'',an.name);
+  add('Fasteners',anName(it,an),anchors,'ea',num(an.price),'',an.name);
   const matBase=mat.reduce((s,m)=>s+m.ext,0);
 
   const L=S.lab,H={};
@@ -421,6 +423,7 @@ function renderForm(){
     ${Sl('construction','Wall construction',optA(['Wood frame','Masonry','Steel frame','Other'],it.construction))}
     ${F('depth','Wall depth')}
     ${Sl('anchor','Anchor type',opt(S.anchors,it.anchor),'Prices live under Prices & rules')}
+    ${it.anchor==='lag'?`<label class="f">Lag length<select id="i_lagLen" data-k="lagLen">${LAG_LENS.map(l=>`<option value="${l}"${String(it.lagLen||'5')===l?' selected':''}>${l}"</option>`).join('')}</select><span class="hint">5" for a siding wall</span></label>`:''}
     ${Sl('exposure','Exposure',optA(['On the water','Near the water','Inland','High wind'],it.exposure))}
     <label class="f wide">Design and fabrication notes<textarea id="i_notes" data-k="notes">${esc(it.notes)}</textarea></label>
   </div></fieldset>`;
@@ -484,7 +487,7 @@ function workText(J){
   Obstructions: ${it.obstructions}
   Special equipment: ${it.special||'None'}
   Wall: ${it.exterior} over ${it.construction}, depth ${it.depth}
-  Anchors: ${c.anchors} x ${c.an.name}
+  Anchors: ${c.anchors} x ${anName(c.it,c.an)}
   Exposure: ${it.exposure}
   Location: ${it.side} side${it.facing?', facing '+it.facing:''}${it.locDesc?'. '+it.locDesc:''}
   Notes: ${it.notes||'None'}`}).join('\n\n');

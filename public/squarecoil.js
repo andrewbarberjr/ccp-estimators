@@ -20,6 +20,23 @@
   const deptOf = t => /drive/i.test(t) ? "drive" : /field|install \(man/i.test(t) && !/shop/i.test(t) ? "install"
     : /powder|color/i.test(t) ? "powder" : /pans? install \(shop\)/i.test(t) ? "pan" : /final check|label|pack/i.test(t) ? "pack" : "frame";
 
+  // Starting links (the shared links saved on the site win over these). Lags by length; canopy gutters
+  // and pans by Eastern part number, priced by the foot in SquareCoil, so a 24' stick is 24 ft.
+  const LAGS = {"4": ["3999b48e-7176-4ba7-8671-c0f089c96e3f", "438ss"], "4.5": ["f8cdcfad-5661-4c23-88b3-bdc15bc0a098", "4.538ss"], "5": ["a1f288bf-ba37-4987-b494-7cdf9abe563d", "538ss"],
+    "6": ["ce79c71e-1879-42ed-91ad-c78480f86435", "638ss"], "7": ["c3b8c770-6529-4c44-b0db-7bc0f3049e5e", "738ss"], "8": ["a8b41cdb-80ef-4ef8-a455-21c44a58410b", "838ss"],
+    "10": ["bf7dbfc4-590f-402f-b2a0-c34677de46ed", "1038ss"], "12": ["d338e66b-d8f2-46dd-b556-cf5d837452e5", "1238ss"]};
+  const lagLinks = Object.fromEntries(Object.entries(LAGS).map(([l, [id, code]]) => [`d:3/8" x ${l}" SS lag (wood frame)`, {id, label: `${code} · ${l}" SS LAG`, factor: 1}]));
+  const stick = (id, label) => ({id, label, factor: 24});
+  const DEFAULT_LINKS = {
+    canopy: {...lagLinks,
+      "pn:56-63-033": stick("8a322b9b-c61c-5fa3-b560-05a9ec64282b", "56-63-033 · 4 inch X 6 inch GUTTER FASCIA"),
+      "pn:56-63-039": stick("c483f96a-e971-563f-a6b7-44932269534c", "56-63-039 · 4\" x 8\" x 3\" x 24' GUTTER FASCIA 6063T6"),
+      "pn:56-63-047": stick("f0777cc7-4620-5c0c-ae08-82032945fff6", "56-63-047 · 4\" x 8\" x 3\" x .135 \"C\" Channel Gutter Fascia"),
+      "pn:56-63-043": stick("609957a5-b564-57b2-8d9b-eabe774d4d0a", "56-63-043 · 4 x 10 x 4 x .125 Gutter Fascia"),
+      "pn:56-63-042": stick("6c52ccb3-625a-5d82-ab9d-151eb98f5d1b", "56-63-042 · 4 x 12 x 5 x .160 x 24' M/F Gutter Fascia"),
+      "pn:56-63-046": stick("c4d3c314-a78b-503d-8da7-4935f0c2d76d", "56-63-046 · 6063 T6 M/F SELF-MATING CANOPY ROOF PANS 2 X 8 X 24'")},
+    sunshade: {...lagLinks}};
+
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
   const r2 = n => Math.round(n * 100) / 100;
   async function api(method, path, body, pin){
@@ -156,7 +173,7 @@
     el.innerHTML = `<div class="hint" style="margin-top:10px">Loading the job's estimates...</div>`;
     try {
       const [r, map] = await Promise.all([api("GET", "/api/sc/estimates?jobNo=" + no), api("GET", "/api/sc/map/" + C.app)]);
-      MAP = map && map.mat ? map : {mat: {}};
+      MAP = {mat: {...(DEFAULT_LINKS[C.app] || {}), ...((map && map.mat) || {})}};
       if (r.closed) { el.innerHTML = `<div class="err" style="margin-top:10px">SquareCoil job ${esc(no)} is closed or did not sell. Reopen it in SquareCoil to send to it.</div>`; return; }
       ests = r.estimates || [];
     } catch (e) { el.innerHTML = `<div class="err" style="margin-top:10px">${esc(e.message)}</div>`; return; }

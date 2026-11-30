@@ -193,6 +193,8 @@ const ADDONS = {
   ang23:{label:'2 x 3 angle on top lip', part:'2x3 angle', h:3},
   ang24:{label:'2 x 4 angle on top lip', part:'2x4 angle', h:4}
 };
+const LAG_LENS=['4','4.5','5','6','7','8','10','12']; // 3/8" SS lag lengths CCP stocks (Nov 2026)
+const anchorName=it=>it.anchor==='lag'?`3/8" x ${it.lagLen||5}" SS lag (wood frame)`:ANCHORS[it.anchor];
 const ANCHORS = {
   lag:'3/8" SS lag (wood frame)',
   thru:'SS threaded rod thru-bolt',
@@ -258,7 +260,7 @@ function newItem(over={}){return Object.assign({
   fieldPans:false, decor:[],
   side:'', facing:'', locDesc:'',
   mountH:'', obstructions:'', special:'', exterior:'Stucco', construction:'Wood frame', depth:'',
-  anchor:'lag', exposure:'Inland', notes:''
+  anchor:'lag', lagLen:'5', exposure:'Inland', notes:''
 },over)}
 function newJob(){return {name:'',no:'',margin:33,
   items:[newItem()],
@@ -380,7 +382,7 @@ function calcItem(it){
   }
   if(cols) add('Columns',COLS[it.colSetup]+' column set',cols,'ea',P['col_'+it.colSetup]);
   if(splices) add('Splice',`Splice plate 3/8" alum, water jet`,splices*R.platesPerSplice,'ea',P.splicePlate);
-  add('Fasteners',ANCHORS[it.anchor],anchors,'ea',P['anc_'+it.anchor]);
+  add('Fasteners',anchorName(it),anchors,'ea',P['anc_'+it.anchor]);
   const matBase=mat.reduce((s,m)=>s+m.ext,0);
 
   // labor hours (per canopy)
@@ -496,6 +498,7 @@ function renderForm(){
     ${S('construction','Wall construction',optA(['Wood frame','Masonry','Steel frame','Other'],it.construction))}
     ${F('depth','Wall depth')}
     ${S('anchor','Anchor type',opt(ANCHORS,it.anchor),'Prices live under Prices & rules')}
+    ${it.anchor==='lag'?`<label class="f">Lag length<select id="i_lagLen" data-k="lagLen">${LAG_LENS.map(l=>`<option value="${l}"${String(it.lagLen||'5')===l?' selected':''}>${l}"</option>`).join('')}</select><span class="hint">5" for a siding wall</span></label>`:''}
     ${S('exposure','Exposure',optA(['On the water','Near the water','Inland','High wind'],it.exposure))}
     <label class="f wide">Design and fabrication notes<textarea id="i_notes" data-k="notes">${esc(it.notes)}</textarea></label>
   </div></fieldset>`;
@@ -562,7 +565,7 @@ function workText(J){
   Obstructions: ${it.obstructions}
   Special equipment: ${it.special||'None'}
   Wall: ${it.exterior} over ${it.construction}, depth ${it.depth}
-  Anchors: ${c.anchors} x ${ANCHORS[it.anchor]} (back gutter ${RULES.anchorOC}" o.c.)
+  Anchors: ${c.anchors} x ${anchorName(it)} (back gutter ${RULES.anchorOC}" o.c.)
   Exposure: ${it.exposure}
   Location: ${it.side} side${it.facing?', facing '+it.facing:''}${it.locDesc?'. '+it.locDesc:''}
   Notes: ${it.notes||'None'}`;
