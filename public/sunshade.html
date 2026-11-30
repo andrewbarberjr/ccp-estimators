@@ -250,7 +250,7 @@ const fb=id=>S.blades.find(b=>b.id===id)||S.blades[0];
 const fbar=w=>S.bars.find(b=>+b.w===+w)||S.bars[0];
 const fch=id=>S.channel.find(c=>c.id===id)||S.channel[0];
 const SUPPORT={cant:'Cantilever',tie:'Tie-back rods'};
-const LAG_LENS=['4','4.5','5','6','7','8','10','12']; // 3/8" SS lag lengths CCP stocks (Nov 2026)
+const LAG_LENS=['3','3.5','4','4.5','5','6','7','8','10','12']; // 3/8" SS lag lengths CCP stocks (Nov 2026)
 const anName=(it,an)=>it.anchor==='lag'?`3/8" x ${it.lagLen||5}" SS lag (wood frame)`:an.name;
 const STYLE={outrigger:'Outrigger (no frame)',framed:'Framed, channel fascia'};
 

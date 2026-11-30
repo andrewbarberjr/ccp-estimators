@@ -22,7 +22,7 @@
 
   // Starting links (the shared links saved on the site win over these). Lags by length; canopy gutters
   // and pans by Eastern part number, priced by the foot in SquareCoil, so a 24' stick is 24 ft.
-  const LAGS = {"4": ["3999b48e-7176-4ba7-8671-c0f089c96e3f", "438ss"], "4.5": ["f8cdcfad-5661-4c23-88b3-bdc15bc0a098", "4.538ss"], "5": ["a1f288bf-ba37-4987-b494-7cdf9abe563d", "538ss"],
+  const LAGS = {"3": ["cff66d92-1f7c-521e-997f-b9022a7fb0f3", "338ss"], "3.5": ["47ce6499-dd00-5dbc-b244-e0f2686eb14b", "3.538ss"], "4": ["3999b48e-7176-4ba7-8671-c0f089c96e3f", "438ss"], "4.5": ["f8cdcfad-5661-4c23-88b3-bdc15bc0a098", "4.538ss"], "5": ["a1f288bf-ba37-4987-b494-7cdf9abe563d", "538ss"],
     "6": ["ce79c71e-1879-42ed-91ad-c78480f86435", "638ss"], "7": ["c3b8c770-6529-4c44-b0db-7bc0f3049e5e", "738ss"], "8": ["a8b41cdb-80ef-4ef8-a455-21c44a58410b", "838ss"],
     "10": ["bf7dbfc4-590f-402f-b2a0-c34677de46ed", "1038ss"], "12": ["d338e66b-d8f2-46dd-b556-cf5d837452e5", "1238ss"]};
   const lagLinks = Object.fromEntries(Object.entries(LAGS).map(([l, [id, code]]) => [`d:3/8" x ${l}" SS lag (wood frame)`, {id, label: `${code} · ${l}" SS LAG`, factor: 1}]));
