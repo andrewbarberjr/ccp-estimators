@@ -215,14 +215,14 @@ const DEFAULT_RULES = {
   armSpacing:60, panDeduct:5, panWidth:8, stock:288, anchorOC:16,
   anchorsHangerPlate:2, anchorsCantArm:4, anchorsColumn:4
 };
-/* placeholder prices: per 24' stick for extrusions, per ft for tube/rod/angle, each for parts */
+/* EMS pricing updated 12/2/2026 (Mark Gibson quote) — per 24' stick for extrusions, per ft for tube/rod/angle, each for parts */
 const DEFAULT_PRICES = {
-  "g_4x6":180, "g_4x8":260, "g_4x8C":395, "g_4x10":395, "g_4x12":385,
-  "a_ind10":420, "a_ind12":480, "a_ang22_ft":3, "a_ang23_ft":3.75, "a_ang24_ft":4.5,
-  "pan":135,
+  "g_4x6":205.22, "g_4x8":296.02, "g_4x8C":511.92, "g_4x10":432.00, "g_4x12":504.00,
+  "a_ind10":648.48, "a_ind12":692.93, "a_ang22_ft":2.702, "a_ang23_ft":3.399, "a_ang24_ft":4.097,
+  "pan":132.00,
   "pipe1_ft":6.5, "rod38_ft":1.25, "clevis":14, "tab":12, "saddle":9,
   "plate_4":18, "plate_6":26, "plate_8":38,
-  "cant_ft":16.05, "cantPlate":45,
+  "cant_ft":15.18, "cantPlate":45,
   "splicePlate":35,
   "anc_lag":1.6, "anc_thru":6.5, "anc_wedge":2.4, "anc_epoxy":9,
 };
@@ -280,7 +280,7 @@ let STAMPS = store.get('ccp-canopy-stamps')||{};
 /* Cut plates (Nov 29 2026, Andrew): any water-jet-cut plate is priced like buying it from an outside cutting shop:
    plate (area + scrap) at the sheet price per sq ft, plus cut minutes at labor + machine rate. Shared with the sunshade estimator. */
 const CUT_PARTS=[['splicePlate','Splice plate'],['plate_4','Wall plate 4"'],['plate_6','Wall plate 6"'],['plate_8','Wall plate 8"'],['tab','Hanger tab'],['cantPlate','Cantilever mount plate']];
-const DEFAULT_CUT={sqft38:16.74,sqft12:0,scrapPct:20,machRate:60,parts:{splicePlate:{w:'',h:'',t:'3/8',min:10},plate_4:{w:'',h:'',t:'3/8',min:''},plate_6:{w:'',h:'',t:'3/8',min:''},plate_8:{w:'',h:'',t:'3/8',min:''},tab:{w:'',h:'',t:'3/8',min:''},cantPlate:{w:'',h:'',t:'1/2',min:''}}};
+const DEFAULT_CUT={sqft38:27.396,sqft12:38.187,scrapPct:20,machRate:60,parts:{splicePlate:{w:'',h:'',t:'3/8',min:10},plate_4:{w:'',h:'',t:'3/8',min:''},plate_6:{w:'',h:'',t:'3/8',min:''},plate_8:{w:'',h:'',t:'3/8',min:''},tab:{w:'',h:'',t:'3/8',min:''},cantPlate:{w:'',h:'',t:'1/2',min:''}}};
 const mergeCut=c=>{c=c||{};const o={...DEFAULT_CUT,...c,parts:{}};CUT_PARTS.forEach(([k])=>o.parts[k]={...DEFAULT_CUT.parts[k],...((c.parts||{})[k]||{})});return o};
 let CUT = mergeCut(store.get('ccp-canopy-cut'));
 function cutCalc(k){const p=CUT.parts[k];if(!p)return null;const w=num(p.w),h=num(p.h);if(!(w>0&&h>0))return null;
